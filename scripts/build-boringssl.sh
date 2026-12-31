@@ -6,11 +6,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/Vendor/boringssl"
 WORK="${RUNNER_TEMP:-/tmp}/boringssl-src"
-REF="${BORINGSSL_REF:-main}"
+# Pinned for reproducible builds. Commit verified to exist on
+# https://github.com/google/boringssl (checked 2026-12-31 via GitHub API).
+REF="${BORINGSSL_REF:-698c3e8957d90731def1633e5ffe3445385e04d4}"
 DEPLOYMENT_TARGET="${IOS_DEPLOYMENT_TARGET:-16.0}"
 
 rm -rf "$WORK"
-git clone --depth 1 --branch "$REF" https://github.com/google/boringssl.git "$WORK"
+git init -q "$WORK"
+git -C "$WORK" remote add origin https://github.com/google/boringssl.git
+git -C "$WORK" fetch -q --depth 1 origin "$REF"
+git -C "$WORK" checkout -q FETCH_HEAD
 echo "BoringSSL commit: $(git -C "$WORK" rev-parse HEAD)"
 
 cmake -S "$WORK" -B "$WORK/build-ios" \

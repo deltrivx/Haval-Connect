@@ -53,7 +53,7 @@ struct AppsView: View {
                     pendingInstall = apks
                 }
             }) {
-                DocumentPicker { urls in picked = urls }
+                DocumentPicker(contentTypes: DocumentPicker.apkTypes) { urls in picked = urls }
                     .ignoresSafeArea()
             }
             .sheet(isPresented: Binding(get: { !pendingInstall.isEmpty }, set: { if !$0 { pendingInstall = [] } })) {
@@ -164,7 +164,7 @@ struct InstallSheet: View {
     @State private var replace = true
     @State private var downgrade = false
     @State private var grantAll = false
-    @State private var allowTest = true
+    @State private var allowTest = false
     @State private var status: String?
     @State private var isRunning = false
     @State private var result: String?

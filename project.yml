@@ -1,6 +1,6 @@
-name: ADBClient
+name: HavalConnect
 options:
-  bundleIdPrefix: com.adbclient
+  bundleIdPrefix: com.deltrivx
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
@@ -10,7 +10,7 @@ settings:
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
 targets:
-  ADBClient:
+  HavalConnect:
     type: application
     platform: iOS
     sources:
@@ -47,11 +47,11 @@ targets:
           - _adb._tcp
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.adbclient.ios
-        PRODUCT_NAME: ADBClient
+        PRODUCT_BUNDLE_IDENTIFIER: com.deltrivx.havalconnect
+        PRODUCT_NAME: HavalConnect
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.3.0"
+        CURRENT_PROJECT_VERSION: "2"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_OBJC_BRIDGING_HEADER: ADBClient/Native/ADBClient-Bridging-Header.h
         HEADER_SEARCH_PATHS: ["$(SRCROOT)/Vendor/boringssl/include"]

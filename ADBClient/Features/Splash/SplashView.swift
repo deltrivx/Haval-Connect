@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Animated launch screen shown after the static system launch screen.
 struct SplashView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
     @State private var glow = false
 
@@ -44,12 +45,18 @@ struct SplashView: View {
             }
         }
         .onAppear {
-            withAnimation(.spring(response: 0.75, dampingFraction: 0.72)) {
+            if reduceMotion {
                 appeared = true
-            }
-            withAnimation(.easeInOut(duration: 1.25).repeatForever(autoreverses: true)) {
                 glow = true
+            } else {
+                withAnimation(.spring(response: 0.75, dampingFraction: 0.72)) {
+                    appeared = true
+                }
+                withAnimation(.easeInOut(duration: 1.25).repeatForever(autoreverses: true)) {
+                    glow = true
+                }
             }
         }
+        .accessibilityHidden(true)
     }
 }

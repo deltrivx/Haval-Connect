@@ -38,7 +38,14 @@ struct ShareSheet: UIViewControllerRepresentable {
 /// the "Open" button when presented from a toolbar menu next to other sheets.
 struct DocumentPicker: UIViewControllerRepresentable {
     var allowsMultipleSelection = true
+    /// File types the picker offers. Defaults to any file (file management);
+    /// APK installation passes `DocumentPicker.apkTypes`.
+    var contentTypes: [UTType] = [.item]
     var onPick: ([URL]) -> Void
+
+    static var apkTypes: [UTType] {
+        [UTType(filenameExtension: "apk") ?? .data]
+    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(onPick: onPick)
@@ -46,7 +53,7 @@ struct DocumentPicker: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         // asCopy: the system copies the files into the app sandbox, so no security-scoped access is needed.
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: true)
         picker.allowsMultipleSelection = allowsMultipleSelection
         picker.delegate = context.coordinator
         return picker
