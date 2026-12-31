@@ -1,77 +1,106 @@
 # 哈弗助手（Haval-Connect）
 
-> 基于开源项目 [ADBClient-iOS](https://github.com/lionlggnd/ADBClient-iOS)（GPL-3.0）二次开发的中文版 iOS 应用：通过局域网直接连接并管理哈弗车机（Android 中控），支持设备管理、应用管理、APK 安装、终端、一键解锁与全屏设置等。
-> 本仓库为 GitHub 上的修改版本，应用名称：**哈弗助手**。
+一款 iOS 原生 App，在局域网内发现、连接并管理哈弗车机（Android 中控），替代电脑端 adb 完成日常操作：连接车机、管理应用、安装 APK、文件传输、终端，以及面向哈弗车机的工具箱（全屏设置、一键解锁检测等）。
 
----
+> **非官方声明**：本项目为个人开源项目，与长城汽车、哈弗品牌无任何隶属或授权关系；「哈弗」及相关标识归其权利人所有。基于开源项目 [ADBClient-iOS](https://github.com/lionlggnd/ADBClient-iOS)（GPL-3.0）二次开发，修改内容见 [CHANGELOG](CHANGELOG.md)，软件方案见 [docs/方案.md](docs/方案.md)。
 
-A native ADB client for iPhone and iPad, built with SwiftUI. It talks directly to `adbd` on your Android device over TCP/TLS: no computer and no adb server needed.
+- 客户端：iPhone / iPad，SwiftUI，iOS 16.0+
+- 交付：未签名 `.ipa`，用 Sideloadly / AltStore / SideStore 自签安装
+- 连接：局域网直连车机 `adbd`，不依赖电脑、不依赖 adb server
 
-## Features
+## 功能
 
-- **Connection**
-  - Classic ADB over TCP: port 5555, after `adb tcpip 5555`. RSA authentication with the "Allow USB debugging?" prompt on the phone.
-  - Wireless debugging (Android 11+): pairing with the 6-digit code (TLS + SPAKE2, the same protocol as `adb pair`), then an encrypted TLS connection.
-  - Automatic mDNS discovery of `_adb-tls-pairing`, `_adb-tls-connect` and `_adb` services. List of recent devices.
-- **Apps**
-  - List with filters: user, system, disabled, removed and all. Search by package name.
-  - Actions: launch, force stop, enable/disable, clear data, clear cache (Android 14+), trim the cache of all apps, suspend/unsuspend, uninstall, uninstall for user 0 (system apps too), restore a removed app, extract APK.
-  - App details (version, SDK, dates, paths) and runtime permissions you can grant or revoke.
-- **APK installation**: single APKs or split APKs (install-multiple), with the `-r -d -g -t` options.
-- **Files**
-  - File system browser over the sync protocol.
-  - Download files and folders and share them. Upload from the Files app. Create folders, rename, delete. Install an APK that is already on the device.
-- **Terminal** that works like platform-tools
-  - Commands: `adb connect/pair/devices/shell/exec-out/logcat/install/install-multiple/uninstall/push/pull/reboot/root/unroot/remount/tcpip/usb/get-state/get-serialno/features`…
-  - Interactive shell (PTY) with Ctrl-C, Ctrl-D, Tab, Esc and arrow keys.
-  - Command history.
-- **Settings**: key name, view and copy the public key, regenerate the key.
+- **设备（主页）**：mDNS 自动发现（`_adb._tcp` / 无线调试服务）、手动 IP:端口连接、最近设备、回前台自动重连；显示型号、Android 版本、序列号、连接类型；哈弗只读信息（root 状态、`service.adb.tcp.port`、`policy_control`、安装过滤开关）；重启、开启 TCP 5555、断开。
+- **应用**：用户/系统/已禁用/已卸载筛选，包名搜索；启动、强停、启用/禁用、卸载（含系统应用 user 0 卸载）、清数据、清缓存、恢复、提取 APK；详情与运行时权限授予/撤销。高危操作均二次确认。
+- **安装**：
+  - 在线安装：粘贴 APK 直链（仅 HTTPS）或 GitHub 仓库链接（自动解析 Release / 仓库内 APK 候选），下载带进度与取消，校验 ZIP 结构并展示 SHA-256 与来源域名后确认安装；未连接时可先下载。
+  - 本地安装：从「文件」选择 APK，区分「分包一组」与「多个独立应用」两种模式。
+  - 历史记录：自动记录、去重置顶、左滑删除、一键清空；链接脱敏后存于 App 沙盒，不联网同步。
+  - 安装选项默认仅覆盖安装 `-r`；降级 `-d`、授予全部权限 `-g`、测试包 `-t` 默认关闭，开启有风险提示。
+- **终端**：类 platform-tools 命令（connect/pair/shell/logcat/install/push/pull/reboot 等）、交互式 shell、命令历史、快捷命令条、输出复制。
+- **工具箱**：全屏设置（`policy_control`，仅隐藏导航栏）、一键解锁（预检/备份/流程，见下方门控说明）、文件管理、操作日志导出、设置入口。
+- **文件**：浏览车机文件系统，下载/上传/新建/重命名/删除，安装车机上已有 APK。
+- **设置**：ADB 密钥名、公钥查看/复制、重新生成密钥；关于、版本与开源许可。
+- 界面语言：简体中文 / English / Italiano，按系统语言自动选择。
 
-Local files used by push, pull and install, together with extracted APKs, live in the app's Documents folder (Files app > On My iPhone > ADB Client).
+### 一键解锁门控说明
 
-## Project structure
+一键解锁（root / disable-verity / remount / 持久化无线 ADB / 解除安装过滤）目前**默认禁用执行**：无线通道下 `root:`、`remount` 尚未在真机验证通过，App 内只提供只读预检与备份，按钮会说明原因。验证通过后才会启用。不要把「能检测」理解为「已解锁」。
+
+## 车机连接引导
+
+前提：车机已开启 ADB 并在局域网监听（已验证样本：`mek_8q` / Android 9 / userdebug，`service.adb.tcp.port=5555` 已持久化；其他车型/版本未逐一验证）。
+
+1. 手机与车机处于同一局域网：连接车机热点，或两者连同一 Wi-Fi。车机 IP 可能变化（热点动态分配），以车机当前 IP 为准。
+2. 打开哈弗助手「设备」页：自动发现列表里点车机即可连接；没发现时手动填车机 IP、端口 `5555` 点「连接」。
+3. 首次连接车机屏幕可能弹出「允许 USB 调试」授权，点允许（可勾选始终允许）。
+4. 连接成功后状态卡显示型号与 IP；回前台会自动尝试重连上次设备。
+
+连不上时依次检查：手机/车机是否同网段、iOS「本地网络」权限是否允许本 App、车机 ADB 是否在监听 5555、IP 是否已变化、是否连了公共 Wi-Fi（隔离客户端会互不可达）。
+
+## 安全风险（务必阅读）
+
+- 经典 ADB TCP 5555 是**未加密**连接：同一局域网内他人也可能尝试连接车机。只在可信网络（车机热点/家庭 Wi-Fi）使用，不要在公共 Wi-Fi 下开启或使用。
+- 本 App 能卸载应用、清数据、删文件、执行任意 shell 命令：误操作可能导致车机应用异常。操作前确认包名与路径，重要数据先备份。
+- 在线安装的 APK 来自你粘贴的链接：只安装可信来源，核对确认页的来源域名与 SHA-256；`-g`（授予全部权限）与 `-d`（降级）非必要不要开。
+- 停车状态下操作车机；行车中不要使用本 App。
+
+## 安装（IPA 自签）
+
+首个正式 Release 发布前，可从本仓库 [Actions](https://github.com/deltrivx/Haval-Connect/actions) 的 `Build IPA` 运行产物下载 `Haval-Connect-unsigned.ipa`（及 `SHA256SUMS` 校验文件）；发布后从 [Releases](https://github.com/deltrivx/Haval-Connect/releases) 下载。
+
+IPA 未签名，用 Sideloadly / AltStore / SideStore 以自己的 Apple ID 签名安装；iOS 需开启开发者模式并信任证书；免费 Apple ID 签名 7 天过期，需重签。安装前建议核对 SHA-256 与 `SHA256SUMS` 一致。
+
+## 构建
+
+需要 macOS + Xcode（CI 用 Xcode 26）、XcodeGen、CMake，构建时联网拉取锁定 commit 的 BoringSSL：
+
+```bash
+bash scripts/build-boringssl.sh   # BoringSSL 静态库（arm64，锁定 commit）
+xcodegen generate                  # 生成 HavalConnect.xcodeproj
+xcodebuild -project HavalConnect.xcodeproj -scheme HavalConnect \
+  -configuration Release -sdk iphoneos \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+GitHub Actions `Build IPA`（push `main` 或手动触发）自动构建未签名 IPA 并上传 artifact，含本地化校验与 SHA256SUMS。
+
+工程结构：
 
 ```
 ADBClient/
-  Native/        C on top of BoringSSL: RSA keys, sockets, TLS 1.3, SPAKE2 pairing
-  Core/          ADB protocol (messages, connection, streams, sync), installer, mDNS
-  Features/      SwiftUI screens (Device, Apps, Files, Terminal, Settings)
-project.yml      XcodeGen project
-scripts/build-boringssl.sh
-.github/workflows/build-ipa.yml
+  App/        入口与 Tab 结构
+  Core/       ADB 协议（连接/流/sync）、mDNS、安装器、设备管理
+  Features/   Device / Apps / Install / Terminal / Toolbox / Files / Settings / Splash
+  Native/     C + BoringSSL（RSA、socket、TLS、SPAKE2 配对）
+  Resources/  zh-Hans / it 本地化
+  Shared/     通用视图与文件选择器
+project.yml   XcodeGen 工程定义
+scripts/      BoringSSL 构建、逻辑测试
+docs/         软件方案、Release 说明草稿
 ```
 
-## Build
+## 截图
 
-The GitHub Actions workflow:
+（待真机截图补充：设备主页 / 安装 / 工具箱。仓库不放示意或伪造图片。）
 
-1. builds BoringSSL for iOS arm64 (cached);
-2. generates the project with XcodeGen;
-3. builds the app without code signing;
-4. uploads `ADBClient-unsigned.ipa` as an artifact.
+## 已知限制
 
-Built with Xcode 26: on iOS 26 the tab bar uses Liquid Glass. Requires iOS 16 or later.
+- iOS 切后台会挂起网络连接，ADB 连接会断；回前台自动重连，安装/下载中断会明确报错。
+- 不支持 `forward`、`reverse`、`sideload`、`backup`、`bugreport`，不支持 USB 连接。
+- 应用列表只能显示包名（shell 拿不到应用显示名与图标）。
+- 一键解锁执行未启用（见门控说明）；全屏「恢复默认」写法待真机验证。
+- 仅在单一样本车机（mek_8q / Android 9）上验证过连接类功能，其他车型/版本请谨慎并反馈。
 
-The interface is in English, with an Italian translation (`ADBClient/Resources/it.lproj`) that iOS picks automatically when the device language is Italian.
+## FAQ
 
-## Installation
+- **自动发现不到车机？** 确认同网段、本地网络权限已开；仍不行手动填 IP:5555。mDNS 在部分路由器/热点下会被隔离。
+- **配对端口和连接端口搞混？** 无线调试配对用 6 位码的配对端口，配对成功后连接要用无线调试页显示的另一个端口；经典 TCP 直接用 5555，不需要配对。
+- **在线安装提示不支持 http？** 出于安全仅支持 HTTPS 直链；把链接换成 https 或先下载到本地再本地安装。
+- **GitHub 链接解析不到 APK？** 该仓库 Release 与文件树里都没有 `.apk`，或 API 限流（等提示的恢复时间）；也可直接粘贴 APK 直链。
+- **安装失败 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`？** 签名与已装版本不一致，需先卸载旧版（注意数据）再装。
+- **历史记录会上传吗？** 不会，只存本机沙盒且链接已去掉查询参数。
 
-Download `ADBClient.ipa` from the [latest release](https://github.com/lionlggnd/ADBClient-iOS/releases/latest). The IPA is unsigned: install it with SideStore, AltStore or Sideloadly. With a free Apple ID the signature lasts 7 days.
+## 许可
 
-Development builds of every commit are also available as artifacts of the GitHub Actions runs.
-
-## Development
-
-This project was developed with the help of an AI (Claude, by Anthropic) and is an early release. Bug reports are welcome in the Issues: please include your phone model and Android version.
-
-## Known limitations
-
-- iOS suspends network connections when the app goes to the background.
-- `forward`, `reverse`, `sideload`, `backup` and `bugreport` are not supported.
-- App display names are not available from the shell, so the package name is shown instead.
-
-## License
-
-Released under the [GPL-3.0](LICENSE) license. Third-party components (BoringSSL, Apache-2.0) are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-Android is a trademark of Google LLC. This project is not affiliated with or endorsed by Google.
+[GPL-3.0](LICENSE)。上游 ADBClient-iOS 与第三方组件（BoringSSL，Apache-2.0）声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。Android 为 Google LLC 商标；本项目与 Google、长城汽车均无隶属关系。
