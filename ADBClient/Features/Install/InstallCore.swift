@@ -262,8 +262,9 @@ enum APKValidator {
         name = name.replacingOccurrences(of: "/", with: "_")
         name = name.replacingOccurrences(of: "\\", with: "_")
         name = String(name.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) })
-        name = name.trimmingCharacters(in: CharacterSet(charactersIn: " ."))
-        if name.isEmpty { name = "download.apk" }
+        name = name.trimmingCharacters(in: .whitespaces)
+        while name.hasSuffix(".") || name.hasSuffix(" ") { name.removeLast() }
+        if name.isEmpty || name == "." || name == ".." { name = "download.apk" }
         if !name.lowercased().hasSuffix(".apk") { name += ".apk" }
         if name.count > 120 {
             name = String(name.prefix(116)) + ".apk"
