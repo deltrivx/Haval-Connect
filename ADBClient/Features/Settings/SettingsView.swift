@@ -2,6 +2,8 @@ import SwiftUI
 import UIKit
 
 struct SettingsView: View {
+    /// True when pushed inside another NavigationStack (device gear / toolbox).
+    var embedded = false
     @EnvironmentObject private var manager: DeviceManager
     @State private var keyName = AdbKeyStore.shared.keyName
     @State private var publicKey = ""
@@ -10,7 +12,14 @@ struct SettingsView: View {
     @State private var copied = false
 
     var body: some View {
-        NavigationStack {
+        if embedded {
+            content
+        } else {
+            NavigationStack { content }
+        }
+    }
+
+    private var content: some View {
             Form {
                 Section {
                     TextField("Key name", text: $keyName)
@@ -42,16 +51,30 @@ struct SettingsView: View {
                 }
 
                 Section("Local files") {
-                    Text("Push, pull, extracted APKs and downloaded files are in the app's Documents folder: Files app > On My iPhone > ADB Client.")
+                    Text("Push, pull, extracted APKs and downloaded files are in the app's Documents folder: Files app > On My iPhone > Haval Connect.")
                         .font(.footnote)
                 }
 
                 Section("Information") {
-                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
+                    LabeledContent("Version", value: versionText)
                     LabeledContent("ADB protocol", value: "0x01000001")
                     Text("Native ADB client: talks directly to adbd over TCP/TLS, without an adb server on a computer.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                }
+
+                Section("About") {
+                    Text("Haval Connect is an unofficial open-source project, not affiliated with Great Wall Motor or the Haval brand.")
+                        .font(.footnote)
+                    Text("Based on ADBClient-iOS by lionlggnd, licensed under GPL-3.0. This app is distributed under the same license; source code is available in the project repository.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Link(destination: URL(string: "https://github.com/deltrivx/Haval-Connect")!) {
+                        Label("Project repository", systemImage: "link")
+                    }
+                    Link(destination: URL(string: "https://github.com/lionlggnd/ADBClient-iOS")!) {
+                        Label("Upstream ADBClient-iOS", systemImage: "link")
+                    }
                 }
             }
             .navigationTitle("Settings")
@@ -63,7 +86,12 @@ struct SettingsView: View {
                 Text("All devices will need to authorize the app again (and, with wireless debugging, pair again).")
             }
             .errorAlert($error)
-        }
+    }
+
+    private var versionText: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.3.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        return build.isEmpty ? version : "\(version) (\(build))"
     }
 
     private func saveName() {

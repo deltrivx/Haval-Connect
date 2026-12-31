@@ -97,6 +97,8 @@ final class FilesModel: ObservableObject {
 }
 
 struct FilesView: View {
+    /// True when pushed inside another NavigationStack (toolbox).
+    var embedded = false
     @EnvironmentObject private var manager: DeviceManager
     @StateObject private var model = FilesModel()
     @State private var showImporter = false
@@ -109,7 +111,14 @@ struct FilesView: View {
     @State private var installResult: String?
 
     var body: some View {
-        NavigationStack {
+        if embedded {
+            content
+        } else {
+            NavigationStack { content }
+        }
+    }
+
+    private var content: some View {
             Group {
                 if manager.connection == nil {
                     NotConnectedView()
@@ -156,7 +165,6 @@ struct FilesView: View {
             }
             .errorAlert($model.error)
             .infoAlert("Installation", message: $installResult)
-        }
     }
 
     private var browser: some View {
@@ -266,7 +274,7 @@ struct FilesView: View {
     private func install(_ entry: SyncClient.Entry) {
         Task {
             do {
-                installResult = try await manager.shell("pm install -r -t \(model.child(entry.name).shellQuoted)").trimmed
+                installResult = try await manager.shell("pm install -r \(model.child(entry.name).shellQuoted)").trimmed
             } catch {
                 model.error = error.localizedDescription
             }

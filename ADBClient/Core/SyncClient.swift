@@ -36,6 +36,11 @@ final class SyncClient {
         stream.close()
     }
 
+    /// Closes the stream immediately without a QUIT handshake (cancellation / error).
+    func abort() {
+        stream.close()
+    }
+
     private func request(_ id: String, _ payload: Data) throws {
         var data = Data(id.utf8)
         data.appendLE(UInt32(payload.count))
@@ -86,6 +91,7 @@ final class SyncClient {
     }
 
     func push(from url: URL, to remotePath: String, mode: UInt32 = 0o644,
+              shouldCancel: (() -> Bool)? = nil,
               progress: ((Int64, Int64) -> Void)? = nil) throws {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
@@ -94,6 +100,7 @@ final class SyncClient {
         try request("SEND", Data("\(remotePath),\(0o100000 | mode)".utf8))
         var sent: Int64 = 0
         while true {
+            if shouldCancel?() == true { throw InstallCoreError.cancelled }
             let chunk = try handle.read(upToCount: SyncClient.chunkSize) ?? Data()
             if chunk.isEmpty { break }
             try request("DATA", chunk)

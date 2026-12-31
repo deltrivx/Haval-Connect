@@ -15,6 +15,14 @@ struct DeviceInfo {
     }
 }
 
+/// Read-only Haval-specific values shown on the home page. Empty means unknown.
+struct HavalInfo {
+    var uid = ""
+    var adbTcpPort = ""
+    var policyControl = ""
+    var needFilter = ""
+}
+
 struct SavedDevice: Codable, Identifiable, Hashable {
     var id: String { "\(host):\(port)" }
     var host: String
@@ -32,8 +40,11 @@ final class DeviceManager: ObservableObject {
     @Published private(set) var status: Status = .disconnected
     @Published private(set) var connection: AdbConnection?
     @Published private(set) var info = DeviceInfo()
+    @Published private(set) var havalInfo = HavalInfo()
     @Published private(set) var savedDevices: [SavedDevice] = []
     @Published var connectionLostMessage: String?
+    /// True while an install task is pushing/installing; other device writes are locked out.
+    @Published private(set) var isInstallRunning = false
 
     private static let savedKey = "savedDevices"
 
@@ -82,6 +93,7 @@ final class DeviceManager: ObservableObject {
                 }
             }
             await refreshInfo()
+            await refreshHavalInfo()
             remember(host: host, port: port)
         } catch {
             status = .disconnected
@@ -94,7 +106,31 @@ final class DeviceManager: ObservableObject {
         self.connection = nil
         status = .disconnected
         info = DeviceInfo()
+        havalInfo = HavalInfo()
         connection.close()
+    }
+
+    /// Silently reconnects to the last successfully connected device (foreground return).
+    func reconnectLast() async {
+        guard connection == nil, status == .disconnected else { return }
+        let defaults = UserDefaults.standard
+        guard let host = defaults.string(forKey: "lastHost"), !host.isEmpty else { return }
+        let port = Int(defaults.string(forKey: "lastPort") ?? "5555") ?? 5555
+        try? await connect(host: host, port: port)
+    }
+
+    func refreshHavalInfo() async {
+        guard let output = try? await shell(
+            "id -u; getprop service.adb.tcp.port; settings get global policy_control; " +
+            "grep -o '\"NeedFilter\"[^,}]*' /system/etc/adayo/pm/FilterAppConfig.txt 2>/dev/null") else { return }
+        let lines = output.components(separatedBy: "\n").map(\.trimmed)
+        func line(_ i: Int) -> String { i < lines.count ? lines[i] : "" }
+        var info = HavalInfo()
+        info.uid = line(0)
+        info.adbTcpPort = line(1)
+        info.policyControl = line(2) == "null" ? "" : line(2)
+        info.needFilter = line(3)
+        havalInfo = info
     }
 
     /// Pairs with a device using the 6-digit code from "Wireless debugging > Pair device with pairing code".
@@ -144,6 +180,9 @@ final class DeviceManager: ObservableObject {
         let device = SavedDevice(host: host, port: port, name: info.displayName)
         savedDevices.removeAll { $0.id == device.id }
         savedDevices.insert(device, at: 0)
+        if savedDevices.count > 10 { savedDevices = Array(savedDevices.prefix(10)) }
+        UserDefaults.standard.set(host, forKey: "lastHost")
+        UserDefaults.standard.set(String(port), forKey: "lastPort")
         persistSaved()
     }
 
@@ -186,10 +225,18 @@ final class DeviceManager: ObservableObject {
     }
 
     func install(files: [URL], flags: String, progress: @escaping (String) -> Void) async throws -> String {
+        try await installStructured(files: files, flags: flags, cancelToken: nil) { progress($0.label) }
+    }
+
+    func installStructured(files: [URL], flags: String, cancelToken: InstallCancelToken?,
+                           progress: @escaping (InstallProgress) -> Void) async throws -> String {
         let connection = try requireConnection()
-        let report: (String) -> Void = { message in DispatchQueue.main.async { progress(message) } }
+        isInstallRunning = true
+        defer { isInstallRunning = false }
+        let report: (InstallProgress) -> Void = { value in DispatchQueue.main.async { progress(value) } }
         return try await runBlocking {
-            try PackageInstaller.install(connection: connection, files: files, flags: flags, progress: report)
+            try PackageInstaller.install(connection: connection, files: files, flags: flags,
+                                         cancelToken: cancelToken, progress: report)
         }
     }
 }
