@@ -18,13 +18,15 @@ targets:
     info:
       path: ADBClient/Info.plist
       properties:
-        CFBundleDisplayName: ADB Client
+        CFBundleDisplayName: 哈弗助手
         CFBundleDevelopmentRegion: en
-        # Lets iOS pick Italian automatically when the device language is Italian.
-        CFBundleLocalizations: [en, it]
+        # Lets iOS pick Italian / Simplified Chinese automatically from the device language.
+        CFBundleLocalizations: [en, it, zh-Hans]
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: LaunchLogo
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
@@ -38,7 +40,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        NSLocalNetworkUsageDescription: "ADB Client connects to Android devices on your local network for debugging."
+        NSLocalNetworkUsageDescription: "哈弗助手需要访问本地网络，用于发现并连接身边的哈弗车机。"
         NSBonjourServices:
           - _adb-tls-pairing._tcp
           - _adb-tls-connect._tcp
@@ -47,6 +49,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.adbclient.ios
         PRODUCT_NAME: ADBClient
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"

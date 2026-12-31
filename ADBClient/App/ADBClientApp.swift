@@ -13,9 +13,31 @@ struct ADBClientApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
                 .environmentObject(manager)
                 .environmentObject(terminal)
+        }
+    }
+}
+
+/// Hosts the main tab UI and plays the animated launch screen on top of it.
+struct RootView: View {
+    @State private var showSplash = true
+
+    var body: some View {
+        ZStack {
+            ContentView()
+            if showSplash {
+                SplashView()
+                    .transition(.opacity)
+                    .zIndex(1)
+            }
+        }
+        .task {
+            try? await Task.sleep(nanoseconds: 2_100_000_000)
+            withAnimation(.easeOut(duration: 0.55)) {
+                showSplash = false
+            }
         }
     }
 }

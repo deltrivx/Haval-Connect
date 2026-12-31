@@ -1,4 +1,9 @@
-# ADB Client for iOS
+# 哈弗助手（Haval-Connect）
+
+> 基于开源项目 [ADBClient-iOS](https://github.com/lionlggnd/ADBClient-iOS)（GPL-3.0）二次开发的中文版 iOS 应用：通过局域网直接连接并管理哈弗车机（Android 中控），支持设备管理、应用管理、APK 安装、终端、一键解锁与全屏设置等。
+> 本仓库为 GitHub 上的修改版本，应用名称：**哈弗助手**。
+
+---
 
 A native ADB client for iPhone and iPad, built with SwiftUI. It talks directly to `adbd` on your Android device over TCP/TLS: no computer and no adb server needed.
 
