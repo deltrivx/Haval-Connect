@@ -199,5 +199,52 @@ check(treeCandidates.count == 1 && !truncated
 check(GitHubResolver.defaultBranch(fromRepo: Data(#"{"default_branch":"dev"}"#.utf8)) == "dev",
       "default branch parsing")
 
+// MARK: Remote input commands
+
+check(RemoteInputCore.sendTextCommand("你好")
+        == "am broadcast -a ADB_INPUT_B64 --es msg '5L2g5aW9'",
+      "remote input chinese base64 command")
+check(RemoteInputCore.sendTextCommand("a'b\nc")
+        == "am broadcast -a ADB_INPUT_B64 --es msg 'YSdiCmM='",
+      "remote input quotes and newline stay inside base64")
+check(RemoteInputCore.keyCodeCommand(67) == "am broadcast -a ADB_INPUT_CODE --ei code 67",
+      "remote input backspace key command")
+check(RemoteInputCore.clearTextCommand == "am broadcast -a ADB_CLEAR_TEXT",
+      "remote input clear command")
+check(RemoteInputCore.setIMECommand("com.example/.Ime") == "ime set 'com.example/.Ime'",
+      "remote input ime set quoting")
+check(RemoteInputCore.shellQuoted("a'b") == "'a'\\''b'", "shell quote escaping")
+check(RemoteInputCore.apkSHA256.count == 64 && RemoteInputCore.apkURL.scheme == "https",
+      "remote input apk pinned https + sha256")
+
+let imeInstalled = RemoteInputCore.parseStatus("""
+package:/data/app/com.android.adbkeyboard-1/base.apk
+com.android.adbkeyboard/.AdbIME
+com.sohu.inputmethod.sogou/.SogouIME
+com.android.adbkeyboard/.AdbIME
+""")
+check(imeInstalled.installed && imeInstalled.isActive && imeInstalled.isEnabled
+        && imeInstalled.enabledIMEs.count == 2,
+      "ime status installed and active")
+
+let imeMissing = RemoteInputCore.parseStatus("""
+com.sohu.inputmethod.sogou/.SogouIME
+com.sohu.inputmethod.sogou/.SogouIME
+""")
+check(!imeMissing.installed && !imeMissing.isActive
+        && imeMissing.currentIME == "com.sohu.inputmethod.sogou/.SogouIME",
+      "ime status not installed")
+
+let imeNull = RemoteInputCore.parseStatus("null\ncom.example/.Ime\n")
+check(imeNull.currentIME.isEmpty && imeNull.enabledIMEs == ["com.example/.Ime"],
+      "ime status null default")
+
+check(RemoteInputCore.isPlausibleIMEComponent("com.android.adbkeyboard/.AdbIME"),
+      "ime component plausible")
+check(!RemoteInputCore.isPlausibleIMEComponent("com.x/.Ime; rm -rf /"),
+      "ime component rejects shell metacharacters")
+check(!RemoteInputCore.isPlausibleIMEComponent("no-slash"),
+      "ime component requires slash")
+
 print(failures == 0 ? "ALL TESTS PASSED" : "\(failures) TEST(S) FAILED")
 exit(failures == 0 ? 0 : 1)

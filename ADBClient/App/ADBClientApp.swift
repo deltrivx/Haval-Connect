@@ -72,7 +72,7 @@ struct ContentView: View {
             TerminalView(selectedTab: $selectedTab)
                 .tabItem { Label("Terminal", systemImage: "terminal") }
                 .tag(3)
-            ToolboxView()
+            ToolboxView(selectedTab: $selectedTab)
                 .tabItem { Label("Toolbox", systemImage: "wrench.and.screwdriver") }
                 .tag(4)
         }

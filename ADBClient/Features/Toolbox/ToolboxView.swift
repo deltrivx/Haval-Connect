@@ -3,6 +3,7 @@ import UIKit
 
 /// Toolbox tab: fullscreen settings, gated one-tap unlock, files, log export, settings.
 struct ToolboxView: View {
+    @Binding var selectedTab: Int
     @EnvironmentObject private var manager: DeviceManager
     @StateObject private var unlock = UnlockModel()
     @State private var currentPolicy: String = ""
@@ -19,6 +20,11 @@ struct ToolboxView: View {
                 fullscreenSection
                 unlockSection
                 Section {
+                    NavigationLink {
+                        RemoteInputView(selectedTab: $selectedTab)
+                    } label: {
+                        Label("Remote input", systemImage: "keyboard")
+                    }
                     NavigationLink {
                         FilesView(embedded: true)
                     } label: {

@@ -8,6 +8,7 @@ OUT="${TMPDIR:-/tmp}/havalconnect-logic-tests"
 swiftc -O \
   "$ROOT/ADBClient/Features/Install/InstallCore.swift" \
   "$ROOT/ADBClient/Features/Install/GitHubResolver.swift" \
+  "$ROOT/ADBClient/Features/Toolbox/RemoteInputCore.swift" \
   "$ROOT/Tests/LogicTests/main.swift" \
   -o "$OUT"
 "$OUT"
