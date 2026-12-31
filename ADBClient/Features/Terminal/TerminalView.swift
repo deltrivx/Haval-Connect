@@ -2,11 +2,15 @@ import SwiftUI
 import UIKit
 
 struct TerminalView: View {
+    @Binding var selectedTab: Int
     @EnvironmentObject private var terminal: TerminalModel
     @EnvironmentObject private var manager: DeviceManager
     @FocusState private var inputFocused: Bool
     @AppStorage("terminalWarningShown") private var warningShown = false
     @State private var showWarning = false
+    @State private var showOffline = false
+    @State private var offlineAlertShown = false
+    @State private var isVisible = false
 
     private let keys: [(String, String)] = [
         ("Ctrl-C", "\u{03}"), ("Ctrl-D", "\u{04}"), ("Tab", "\t"), ("Esc", "\u{1B}"),
@@ -34,20 +38,34 @@ struct TerminalView: View {
             .background(Color.black)
             .navigationTitle(terminal.isInteractive ? Text("Shell") : Text("Terminal"))
             .onAppear {
-                if !warningShown { showWarning = true }
+                isVisible = true
+                if !warningShown { showWarning = true } else { maybeShowOffline() }
+            }
+            .onDisappear { isVisible = false }
+            .onChange(of: manager.status) { status in
+                if status == .connected {
+                    offlineAlertShown = false
+                } else if status == .disconnected && isVisible {
+                    maybeShowOffline()
+                }
             }
             .alert("Terminal", isPresented: $showWarning) {
-                Button("OK", role: .cancel) { warningShown = true }
+                Button("OK", role: .cancel) {
+                    warningShown = true
+                    maybeShowOffline()
+                }
             } message: {
                 Text("The terminal runs commands directly on the head unit, including destructive ones. Check each command before sending it.")
             }
+            .alert("Device offline", isPresented: $showOffline) {
+                Button("Go to connect") { selectedTab = 0 }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("The device is not connected. Connect to the head unit first, then use the terminal.")
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Text(manager.connection == nil ? "offline" : manager.endpoint)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(manager.connection == nil ? .red : .green)
-                }
+                ToolbarItem(placement: .navigationBarLeading) { ConnectionIndicator() }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         Button { terminal.clear() } label: { Label("Clear", systemImage: "trash") }
@@ -143,6 +161,13 @@ struct TerminalView: View {
         }
         .padding(10)
         .background(Color(white: 0.12))
+    }
+
+    /// Offline popup: once per offline episode, on entering the tab or on disconnect.
+    private func maybeShowOffline() {
+        guard manager.connection == nil, !offlineAlertShown, !showWarning else { return }
+        offlineAlertShown = true
+        showOffline = true
     }
 
     private func run(_ command: String) {

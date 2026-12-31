@@ -319,3 +319,20 @@
 "Shell" = "Shell";
 "Sideload" = "Sideload";
 "Unlock" = "解锁";
+
+/* 0.3.1 home / terminal / indicator */
+"LAN search" = "局域网搜索";
+"Manual entry" = "手动输入";
+"Searching…" = "搜索中…";
+"Refresh search" = "刷新搜索";
+"No devices found yet. Make sure the head unit and phone are on the same network, then refresh." = "暂未发现设备。确认车机与手机在同一网络后刷新。";
+"Pairing code (optional)" = "配对码（可选）";
+"Pairing port (only with pairing code)" = "配对端口（填配对码时需要）";
+"Some devices connect directly; others must pair first. Leave the pairing code empty to connect directly, or fill it in (with the pairing port) to pair before connecting. Classic ADB over TCP uses port 5555; wireless debugging shows its own connect port, different from the pairing port." = "有些设备可直接连接，有些必须先配对。配对码留空直接连接；填了配对码（并填配对端口）则先配对再连接。经典 ADB TCP 用 5555 端口；无线调试的连接端口与配对端口不同，以车机/手机显示为准。";
+"Pairing code must be 6 digits." = "配对码必须是 6 位数字。";
+"Enter the pairing port shown with the pairing code." = "请填写配对码旁显示的配对端口。";
+"Pairing service selected. If this device requires pairing, enter the pairing code in Manual entry, then tap Connect. Devices that connect directly need no code." = "已选中配对服务。若该设备必须配对，在「手动输入」里填配对码后点连接；可直接连接的设备不用填。";
+"Device offline" = "设备不在线";
+"The device is not connected. Connect to the head unit first, then use the terminal." = "设备未连接。请先连接车机，再使用终端。";
+"Go to connect" = "去连接";
+"Connected" = "已连接";

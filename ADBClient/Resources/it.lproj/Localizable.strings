@@ -318,3 +318,20 @@
 "Shell" = "Shell";
 "Sideload" = "Sideload";
 "Unlock" = "Unlock";
+
+/* 0.3.1 home / terminal / indicator (English placeholders) */
+"LAN search" = "LAN search";
+"Manual entry" = "Manual entry";
+"Searching…" = "Searching…";
+"Refresh search" = "Refresh search";
+"No devices found yet. Make sure the head unit and phone are on the same network, then refresh." = "No devices found yet. Make sure the head unit and phone are on the same network, then refresh.";
+"Pairing code (optional)" = "Pairing code (optional)";
+"Pairing port (only with pairing code)" = "Pairing port (only with pairing code)";
+"Some devices connect directly; others must pair first. Leave the pairing code empty to connect directly, or fill it in (with the pairing port) to pair before connecting. Classic ADB over TCP uses port 5555; wireless debugging shows its own connect port, different from the pairing port." = "Some devices connect directly; others must pair first. Leave the pairing code empty to connect directly, or fill it in (with the pairing port) to pair before connecting. Classic ADB over TCP uses port 5555; wireless debugging shows its own connect port, different from the pairing port.";
+"Pairing code must be 6 digits." = "Pairing code must be 6 digits.";
+"Enter the pairing port shown with the pairing code." = "Enter the pairing port shown with the pairing code.";
+"Pairing service selected. If this device requires pairing, enter the pairing code in Manual entry, then tap Connect. Devices that connect directly need no code." = "Pairing service selected. If this device requires pairing, enter the pairing code in Manual entry, then tap Connect. Devices that connect directly need no code.";
+"Device offline" = "Device offline";
+"The device is not connected. Connect to the head unit first, then use the terminal." = "The device is not connected. Connect to the head unit first, then use the terminal.";
+"Go to connect" = "Go to connect";
+"Connected" = "Connected";

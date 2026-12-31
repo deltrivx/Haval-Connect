@@ -56,18 +56,25 @@ extension RootView {
 }
 
 struct ContentView: View {
+    @State private var selectedTab = 0
+
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             DeviceView()
                 .tabItem { Label("Device", systemImage: "antenna.radiowaves.left.and.right") }
+                .tag(0)
             AppsView()
                 .tabItem { Label("Apps", systemImage: "square.grid.2x2") }
+                .tag(1)
             InstallView()
                 .tabItem { Label("Install", systemImage: "arrow.down.app") }
-            TerminalView()
+                .tag(2)
+            TerminalView(selectedTab: $selectedTab)
                 .tabItem { Label("Terminal", systemImage: "terminal") }
+                .tag(3)
             ToolboxView()
                 .tabItem { Label("Toolbox", systemImage: "wrench.and.screwdriver") }
+                .tag(4)
         }
         .liquidGlassTabBar()
     }

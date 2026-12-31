@@ -2,12 +2,20 @@
 
 本项目基于 [lionlggnd/ADBClient-iOS](https://github.com/lionlggnd/ADBClient-iOS)（GPL-3.0）二次开发。以下记录相对上游的修改。
 
-## 0.3.0（未发布）
+## 0.3.1
+
+- 主页分两大类：「局域网搜索」（Bonjour 发现、搜索状态、刷新，点选连接）与「手动输入」（IP、端口、配对码）；最近设备保留在手动输入下方
+- 配对码改为可选：留空直接连接，填了先配对再连接；局域网搜索点选配对服务自动预填手动输入
+- 终端：设备不在线时弹窗提示，可一键跳设备页连接；每次离线只弹一次
+- 左上角状态文字换为指示灯（绿=已连接、黄=连接中/等待授权、灰=未连接），五页一致
+- 发布方式改为本地 Mac 构建 + GitHub Release 发布；关闭 GitHub Actions workflow
+
+## 0.3.0
 
 ### P1 品牌与工程统一
 - Bundle ID 改为 `com.deltrivx.havalconnect`，Product 改为 `HavalConnect`，版本 0.3.0（构建号 2）；产物改名 `Haval-Connect-unsigned.ipa` 并附 SHA256SUMS
 - README 全量中文重写：功能以实际实现为准，含车机连接引导、安全风险、安装说明与 FAQ；删除未实现功能的宣称
-- CI 增加 zh-Hans + it 本地化校验；BoringSSL 锁定 commit（可复现构建）
+- 本地化校验脚本覆盖 zh-Hans + it；BoringSSL 锁定 commit（可复现构建）
 - 品牌红设为全局 accent；启动动画缩短至约 1.1 秒、可点按跳过、尊重「减弱动态效果」
 - 安装选项 `-t`（允许测试包）默认关闭；文件选择器可限定 APK 类型（文件管理仍允许任意文件）
 - 软件方案 v0.3 入仓 `docs/方案.md`（已脱敏）
@@ -24,8 +32,8 @@
 - 终端快捷命令条与首次风险提示；设置页关于/许可/非官方声明
 
 ### P4 测试与交付准备
-- 纯逻辑单元测试（URL 解析、历史脱敏/去重、任务状态机、本地化占位符校验），CI 运行
-- Release 说明草稿 `docs/release-notes-0.3.0.md`（正式 Release 待 Mac 本地构建 IPA 后发布）
+- 纯逻辑单元测试（URL 解析、历史脱敏/去重、任务状态机、本地化占位符校验），本地 Mac 运行
+- Release 说明 `docs/release-notes-0.3.1.md`；本地 Mac 构建 IPA 后经 GitHub Release 发布
 
 ## 0.2.0（2026-12-31，branding）
 - 显示名「哈弗助手」、App 图标、动态启动页、简体中文本地化

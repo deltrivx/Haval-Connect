@@ -28,6 +28,7 @@ struct AppsView: View {
             }
             .navigationTitle("Apps")
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) { ConnectionIndicator() }
                 if manager.connection != nil {
                     ToolbarItem(placement: .navigationBarTrailing) {
                         Menu {

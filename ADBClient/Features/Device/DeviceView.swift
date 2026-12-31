@@ -7,7 +7,6 @@ struct DeviceView: View {
 
     @AppStorage("lastHost") private var host = ""
     @AppStorage("lastPort") private var port = "5555"
-    @State private var pairHost = ""
     @State private var pairPort = ""
     @State private var pairCode = ""
     @State private var isPairing = false
@@ -22,14 +21,14 @@ struct DeviceView: View {
                 if manager.connection != nil {
                     deviceSection
                 } else {
-                    connectSection
-                    pairSection
+                    lanSection
+                    manualSection
+                    if !manager.savedDevices.isEmpty { savedSection }
                 }
-                discoveredSection
-                if !manager.savedDevices.isEmpty { savedSection }
             }
             .navigationTitle("ADB Client")
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) { ConnectionIndicator() }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     NavigationLink {
                         SettingsView(embedded: true)
@@ -147,58 +146,17 @@ struct DeviceView: View {
         }
     }
 
-    private var connectSection: some View {
+    /// Category 1: discover devices on the LAN via Bonjour and tap to connect.
+    private var lanSection: some View {
         Section {
-            TextField("IP address (e.g. 192.168.1.50)", text: $host)
-                .keyboardType(.numbersAndPunctuation)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            TextField("Port", text: $port)
-                .keyboardType(.numberPad)
-            Button {
-                Task { await connect(host: host, port: Int(port) ?? 0) }
-            } label: {
-                Label("Connect", systemImage: "bolt.horizontal.circle")
-            }
-            .disabled(host.trimmed.isEmpty || manager.status == .connecting || manager.status == .waitingAuthorization)
-        } header: {
-            Text("Direct connection")
-        } footer: {
-            Text("Wireless debugging (Android 11+): use the IP and port shown in Developer options > Wireless debugging, after pairing the app. Classic ADB over TCP: port 5555 after 'adb tcpip 5555'.")
-        }
-    }
-
-    private var pairSection: some View {
-        Section {
-            TextField("IP address", text: $pairHost)
-                .keyboardType(.numbersAndPunctuation)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            TextField("Pairing port", text: $pairPort)
-                .keyboardType(.numberPad)
-            TextField("Pairing code (6 digits)", text: $pairCode)
-                .keyboardType(.numberPad)
-            Button {
-                Task { await pair() }
-            } label: {
-                HStack {
-                    Label("Pair", systemImage: "link")
-                    Spacer()
-                    if isPairing { ProgressView() }
+            if browser.isSearching {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Searching…").font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .disabled(isPairing || pairHost.trimmed.isEmpty || pairPort.isEmpty || pairCode.isEmpty)
-        } header: {
-            Text("Pair with code")
-        } footer: {
-            Text("On the phone: Developer options > Wireless debugging > Pair device with pairing code. Keep that screen open while pairing.")
-        }
-    }
-
-    private var discoveredSection: some View {
-        Section {
             if browser.services.isEmpty {
-                Text("No services found. Open Wireless debugging on the phone (same Wi-Fi network).")
+                Text("No devices found yet. Make sure the head unit and phone are on the same network, then refresh.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -216,9 +174,49 @@ struct DeviceView: View {
                         }
                     }
                 }
+                .disabled(manager.status == .connecting || manager.status == .waitingAuthorization)
+            }
+            Button {
+                browser.restart()
+            } label: {
+                Label("Refresh search", systemImage: "arrow.clockwise")
             }
         } header: {
-            Text("Discovered on network")
+            Text("LAN search")
+        }
+    }
+
+    /// Category 2: type the address by hand. The pairing code is optional:
+    /// some devices connect directly, others must pair first.
+    private var manualSection: some View {
+        Section {
+            TextField("IP address (e.g. 192.168.1.50)", text: $host)
+                .keyboardType(.numbersAndPunctuation)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            TextField("Port", text: $port)
+                .keyboardType(.numberPad)
+            TextField("Pairing code (optional)", text: $pairCode)
+                .keyboardType(.numberPad)
+            if !pairCode.trimmed.isEmpty {
+                TextField("Pairing port (only with pairing code)", text: $pairPort)
+                    .keyboardType(.numberPad)
+            }
+            Button {
+                Task { await connectManual() }
+            } label: {
+                HStack {
+                    Label("Connect", systemImage: "bolt.horizontal.circle")
+                    Spacer()
+                    if isPairing { ProgressView() }
+                }
+            }
+            .disabled(host.trimmed.isEmpty || isPairing
+                      || manager.status == .connecting || manager.status == .waitingAuthorization)
+        } header: {
+            Text("Manual entry")
+        } footer: {
+            Text("Some devices connect directly; others must pair first. Leave the pairing code empty to connect directly, or fill it in (with the pairing port) to pair before connecting. Classic ADB over TCP uses port 5555; wireless debugging shows its own connect port, different from the pairing port.")
         }
     }
 
@@ -284,8 +282,11 @@ struct DeviceView: View {
     private func select(_ service: MDNSBrowser.Service) {
         switch service.kind {
         case .pairing:
-            pairHost = service.host
+            // Prefill Manual entry; the pairing code stays optional there.
+            host = service.host
             pairPort = String(service.port)
+            notice = String(localized:
+                "Pairing service selected. If this device requires pairing, enter the pairing code in Manual entry, then tap Connect. Devices that connect directly need no code.")
         case .connect, .legacy:
             host = service.host
             port = String(service.port)
@@ -305,21 +306,32 @@ struct DeviceView: View {
         }
     }
 
-    private func pair() async {
+    /// Manual-entry connect. Empty pairing code: connect directly.
+    /// Code filled in: validate, pair first, then connect.
+    private func connectManual() async {
+        let code = pairCode.trimmed
+        if code.isEmpty {
+            await connect(host: host, port: Int(port) ?? 0)
+            return
+        }
+        guard code.count == 6, code.allSatisfy(\.isNumber) else {
+            error = String(localized: "Pairing code must be 6 digits.")
+            return
+        }
+        guard let pairingPort = Int(pairPort), (1...65535).contains(pairingPort) else {
+            error = String(localized: "Enter the pairing port shown with the pairing code.")
+            return
+        }
         isPairing = true
         defer { isPairing = false }
         do {
-            let guid = try await manager.pair(host: pairHost, port: Int(pairPort) ?? 0, code: pairCode)
+            _ = try await manager.pair(host: host, port: pairingPort, code: code)
             pairCode = ""
-            host = pairHost.trimmed
-            if let connectService = browser.services.first(where: { $0.kind == .connect && $0.host == host }) {
+            // If LAN search already found this host's connect service, use its port.
+            if let connectService = browser.services.first(where: { $0.kind == .connect && $0.host == host.trimmed }) {
                 port = String(connectService.port)
-            } else {
-                port = ""
             }
-            let suffix = guid.isEmpty ? "" : " (\(guid))"
-            notice = String(localized:
-                "Pairing succeeded\(suffix).\n\nNow enter the port shown in \"Wireless debugging\" (different from the pairing port) and tap Connect.")
+            await connect(host: host, port: Int(port) ?? 0)
         } catch {
             self.error = error.localizedDescription
         }

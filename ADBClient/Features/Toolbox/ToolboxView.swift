@@ -38,6 +38,9 @@ struct ToolboxView: View {
                 }
             }
             .navigationTitle("Toolbox")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) { ConnectionIndicator() }
+            }
             .onAppear {
                 unlock.attach(manager: manager)
                 Task {

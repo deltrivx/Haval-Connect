@@ -47,13 +47,13 @@
 
 ## 安装（IPA 自签）
 
-首个正式 Release 发布前，可从本仓库 [Actions](https://github.com/deltrivx/Haval-Connect/actions) 的 `Build IPA` 运行产物下载 `Haval-Connect-unsigned.ipa`（及 `SHA256SUMS` 校验文件）；发布后从 [Releases](https://github.com/deltrivx/Haval-Connect/releases) 下载。
+从本仓库 [Releases](https://github.com/deltrivx/Haval-Connect/releases) 下载 `Haval-Connect-unsigned.ipa`（及 `SHA256SUMS` 校验文件）。IPA 由维护者在本地 Mac 上构建后随 Release 发布，不使用 GitHub Actions。
 
 IPA 未签名，用 Sideloadly / AltStore / SideStore 以自己的 Apple ID 签名安装；iOS 需开启开发者模式并信任证书；免费 Apple ID 签名 7 天过期，需重签。安装前建议核对 SHA-256 与 `SHA256SUMS` 一致。
 
 ## 构建
 
-需要 macOS + Xcode（CI 用 Xcode 26）、XcodeGen、CMake，构建时联网拉取锁定 commit 的 BoringSSL：
+需要 macOS + Xcode、XcodeGen、CMake，构建时联网拉取锁定 commit 的 BoringSSL：
 
 ```bash
 bash scripts/build-boringssl.sh   # BoringSSL 静态库（arm64，锁定 commit）
@@ -63,7 +63,7 @@ xcodebuild -project HavalConnect.xcodeproj -scheme HavalConnect \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-GitHub Actions `Build IPA`（push `main` 或手动触发）自动构建未签名 IPA 并上传 artifact，含本地化校验与 SHA256SUMS。
+构建前先跑本地校验：`python3 scripts/check-localization.py` 与 `bash scripts/run-logic-tests.sh`。打包未签名 IPA：把 `HavalConnect.app` 放进 `Payload/` 后 zip 为 `Haval-Connect-unsigned.ipa`，并生成 `SHA256SUMS`。发布流程：本地构建校验通过后，在 GitHub 建 Release（tag 如 `v0.3.1`），上传 IPA 与 SHA256SUMS；本仓库不使用 GitHub Actions workflow。
 
 工程结构：
 
@@ -77,7 +77,7 @@ ADBClient/
   Shared/     通用视图与文件选择器
 project.yml   XcodeGen 工程定义
 scripts/      BoringSSL 构建、逻辑测试
-docs/         软件方案、Release 说明草稿
+docs/         软件方案、Release 说明
 ```
 
 ## 截图

@@ -25,12 +25,14 @@ final class MDNSBrowser: NSObject, ObservableObject, NetServiceBrowserDelegate, 
     }
 
     @Published private(set) var services: [Service] = []
+    @Published private(set) var isSearching = false
 
     private var browsers: [NetServiceBrowser] = []
     private var resolving: [NetService] = []
 
     func start() {
         guard browsers.isEmpty else { return }
+        isSearching = true
         for kind in [Kind.pairing, .connect, .legacy] {
             let browser = NetServiceBrowser()
             browser.delegate = self
@@ -40,6 +42,7 @@ final class MDNSBrowser: NSObject, ObservableObject, NetServiceBrowserDelegate, 
     }
 
     func stop() {
+        isSearching = false
         browsers.forEach { $0.stop() }
         browsers.removeAll()
         resolving.forEach { $0.stop() }

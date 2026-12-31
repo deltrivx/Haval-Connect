@@ -2,6 +2,39 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
+/// Top-left connection indicator lamp: green = connected, yellow = connecting /
+/// waiting for authorization, gray = not connected. No text; the state is
+/// exposed via accessibilityLabel only.
+struct ConnectionIndicator: View {
+    @EnvironmentObject private var manager: DeviceManager
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: 11, height: 11)
+            .overlay(Circle().strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.5))
+            .shadow(color: color.opacity(0.55), radius: manager.status == .connected ? 3 : 0)
+            .accessibilityLabel(label)
+    }
+
+    private var color: Color {
+        switch manager.status {
+        case .connected: return .green
+        case .connecting, .waitingAuthorization: return .yellow
+        case .disconnected: return Color(.systemGray3)
+        }
+    }
+
+    private var label: String {
+        switch manager.status {
+        case .connected: return String(localized: "Connected")
+        case .connecting: return String(localized: "Connecting…")
+        case .waitingAuthorization: return String(localized: "Waiting for authorization")
+        case .disconnected: return String(localized: "Not connected")
+        }
+    }
+}
+
 struct NotConnectedView: View {
     var body: some View {
         VStack(spacing: 12) {

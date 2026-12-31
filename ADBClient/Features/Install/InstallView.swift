@@ -43,6 +43,9 @@ struct InstallView: View {
                 if mode == .online && !model.history.items.isEmpty { historySection }
             }
             .navigationTitle("Install")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) { ConnectionIndicator() }
+            }
             .onAppear { model.attach(manager: manager) }
             .sheet(isPresented: $showPicker, onDismiss: {
                 guard let urls = picked else { return }
