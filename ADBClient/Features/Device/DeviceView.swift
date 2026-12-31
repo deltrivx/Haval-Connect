@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct DeviceView: View {
     @EnvironmentObject private var manager: DeviceManager
@@ -28,6 +29,16 @@ struct DeviceView: View {
                 if !manager.savedDevices.isEmpty { savedSection }
             }
             .navigationTitle("ADB Client")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    NavigationLink {
+                        SettingsView(embedded: true)
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel("Settings")
+                }
+            }
             .onAppear { browser.start() }
             .refreshable { browser.restart() }
             .errorAlert($error)
@@ -60,6 +71,12 @@ struct DeviceView: View {
                 if manager.status == .connecting || manager.status == .waitingAuthorization { ProgressView() }
             }
             .padding(.vertical, 4)
+            if manager.status == .connected && manager.connection?.usesTLS != true {
+                Label("Unencrypted connection (ADB TCP). Only use on a trusted network such as the head-unit hotspot.",
+                      systemImage: "lock.open.trianglebadge.exclamationmark")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
         }
     }
 
@@ -68,11 +85,38 @@ struct DeviceView: View {
             Section("Device") {
                 LabeledContent("Model", value: manager.info.displayName)
                 LabeledContent("Android", value: "\(manager.info.androidVersion) (SDK \(manager.info.sdk))")
-                if !manager.info.serial.isEmpty { LabeledContent("Serial", value: manager.info.serial) }
-                if !manager.info.battery.isEmpty { LabeledContent("Battery", value: "\(manager.info.battery)%") }
+                if !manager.info.serial.isEmpty {
+                    LabeledContent("Serial") {
+                        HStack(spacing: 6) {
+                            Text(manager.info.serial).textSelection(.enabled)
+                            Button {
+                                UIPasteboard.general.string = manager.info.serial
+                            } label: {
+                                Image(systemName: "doc.on.doc")
+                            }
+                            .accessibilityLabel("Copy serial number")
+                        }
+                    }
+                }
                 LabeledContent("Address", value: manager.endpoint)
                 LabeledContent("Encryption", value: manager.connection?.usesTLS == true
                                 ? String(localized: "TLS (Wireless debugging)") : String(localized: "None (ADB TCP)"))
+            }
+            Section("Head-unit status") {
+                LabeledContent("uid", value: manager.havalInfo.uid.isEmpty ? "—" : manager.havalInfo.uid)
+                LabeledContent("service.adb.tcp.port",
+                               value: manager.havalInfo.adbTcpPort.isEmpty ? "—" : manager.havalInfo.adbTcpPort)
+                LabeledContent("policy_control",
+                               value: manager.havalInfo.policyControl.isEmpty
+                                   ? String(localized: "Default (not set)") : manager.havalInfo.policyControl)
+                LabeledContent("NeedFilter",
+                               value: manager.havalInfo.needFilter.isEmpty
+                                   ? String(localized: "Unknown") : manager.havalInfo.needFilter)
+                Button {
+                    Task { await manager.refreshHavalInfo() }
+                } label: {
+                    Label("Refresh head-unit status", systemImage: "arrow.clockwise")
+                }
             }
             Section("Actions") {
                 Menu {

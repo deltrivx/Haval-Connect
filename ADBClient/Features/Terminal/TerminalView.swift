@@ -5,6 +5,8 @@ struct TerminalView: View {
     @EnvironmentObject private var terminal: TerminalModel
     @EnvironmentObject private var manager: DeviceManager
     @FocusState private var inputFocused: Bool
+    @AppStorage("terminalWarningShown") private var warningShown = false
+    @State private var showWarning = false
 
     private let keys: [(String, String)] = [
         ("Ctrl-C", "\u{03}"), ("Ctrl-D", "\u{04}"), ("Tab", "\t"), ("Esc", "\u{1B}"),
@@ -14,13 +16,31 @@ struct TerminalView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                if manager.isInstallRunning {
+                    Label("An install task is running; terminal input is locked until it finishes.",
+                          systemImage: "lock.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(white: 0.12))
+                }
                 TerminalTextView(text: terminal.text)
                     .onTapGesture { inputFocused = true }
                 if terminal.isInteractive { keyBar }
+                if !terminal.isInteractive && !terminal.isRunning { quickBar }
                 inputBar
             }
             .background(Color.black)
             .navigationTitle(terminal.isInteractive ? Text("Shell") : Text("Terminal"))
+            .onAppear {
+                if !warningShown { showWarning = true }
+            }
+            .alert("Terminal", isPresented: $showWarning) {
+                Button("OK", role: .cancel) { warningShown = true }
+            } message: {
+                Text("The terminal runs commands directly on the head unit, including destructive ones. Check each command before sending it.")
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -45,6 +65,34 @@ struct TerminalView: View {
                 }
             }
         }
+    }
+
+    private var quickBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(quickCommands, id: \.0) { item in
+                    Button(item.0) { run(item.1) }
+                        .font(.caption)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+                        .foregroundStyle(.white)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+        }
+        .background(Color(white: 0.08))
+        .disabled(manager.isInstallRunning || manager.connection == nil)
+    }
+
+    private var quickCommands: [(String, String)] {
+        [
+            (String(localized: "Model"), "shell getprop ro.product.model"),
+            ("adb port", "shell getprop service.adb.tcp.port"),
+            ("policy_control", "shell settings get global policy_control"),
+            (String(localized: "Third-party apps"), "shell pm list packages -3"),
+        ]
     }
 
     private var keyBar: some View {
@@ -78,7 +126,7 @@ struct TerminalView: View {
                 .autocorrectionDisabled()
                 .submitLabel(.send)
                 .focused($inputFocused)
-                .disabled(terminal.isRunning && !terminal.isInteractive)
+                .disabled((terminal.isRunning && !terminal.isInteractive) || manager.isInstallRunning)
                 .onSubmit {
                     terminal.submit()
                     inputFocused = true

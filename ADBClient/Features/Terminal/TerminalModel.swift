@@ -44,7 +44,7 @@ enum TerminalSanitizer {
 @MainActor
 final class TerminalModel: ObservableObject {
     @Published private(set) var text = String(localized:
-        "ADB Client for iOS — type 'help' for the list of commands.\nLocal files for push/pull/install are in the app's Documents folder (Files app > ADB Client).\n\n")
+        "Haval Connect — type 'help' for the list of commands.\nLocal files for push/pull/install are in the app's Documents folder (Files app > Haval Connect).\n\n")
     @Published var input = ""
     @Published private(set) var isRunning = false
     @Published private(set) var isInteractive = false
