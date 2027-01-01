@@ -9,6 +9,10 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    # Xcode recommended settings (applied 0.3.6); deployment target stays 16.0 on purpose.
+    CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED: "YES"
+    ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+    STRING_CATALOG_GENERATE_SYMBOLS: "YES"
 targets:
   HavalConnect:
     type: application
