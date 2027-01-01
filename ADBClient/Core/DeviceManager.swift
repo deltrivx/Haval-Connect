@@ -71,12 +71,14 @@ final class DeviceManager: ObservableObject {
         do {
             let key = try AdbKeyStore.shared.key()
             let keyName = AdbKeyStore.shared.keyName
-            let connection = try await runBlocking {
-                try AdbConnection.connect(host: host, port: port, key: key, keyName: keyName) {
-                    DispatchQueue.main.async { [weak self] in
-                        if self?.status == .connecting { self?.status = .waitingAuthorization }
-                    }
+            let onWaitingAuthorization: () -> Void = { [weak self] in
+                DispatchQueue.main.async { [weak self] in
+                    if self?.status == .connecting { self?.status = .waitingAuthorization }
                 }
+            }
+            let connection = try await runBlocking {
+                try AdbConnection.connect(host: host, port: port, key: key, keyName: keyName,
+                                          onAuthRequired: onWaitingAuthorization)
             }
             self.connection = connection
             status = .connected

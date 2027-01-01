@@ -13,6 +13,8 @@ struct ToolboxView: View {
     @State private var notice: String?
     @State private var sharedLog: SharedFiles?
     @State private var confirmUnlock = false
+    @State private var showAppPicker = false
+    @StateObject private var appsModel = AppsModel()
 
     var body: some View {
         NavigationStack {
@@ -52,9 +54,19 @@ struct ToolboxView: View {
                 Task {
                     await unlock.runPrecheck()
                     await loadPolicy()
+                    if manager.connection != nil { await appsModel.loadIfNeeded(manager) }
                 }
             }
             .sheet(item: $sharedLog) { ShareSheet(items: $0.urls) }
+            .sheet(isPresented: $showAppPicker) {
+                FullscreenAppPicker(model: appsModel,
+                                    preselected: selectedFullscreenPackages) { packages in
+                    if let value = PolicyControlCore.value(forSelected: packages) {
+                        Task { await applyPolicy(value) }
+                    }
+                }
+                .environmentObject(manager)
+            }
             .confirmationDialog("Run one-tap unlock?", isPresented: $confirmUnlock, titleVisibility: .visible) {
                 Button("Unlock", role: .destructive) { Task { await unlock.execute() } }
             } message: {
@@ -68,6 +80,34 @@ struct ToolboxView: View {
 
     // MARK: Fullscreen
 
+    private var policyState: PolicyControlCore.State {
+        PolicyControlCore.parse(currentPolicy)
+    }
+
+    private var selectedFullscreenPackages: [String] {
+        if case .selected(let packages) = policyState { return packages }
+        return []
+    }
+
+    /// Chinese summary of the current fullscreen state; names come from
+    /// the app-list cache when known, package names otherwise.
+    private var policySummary: String {
+        guard policyLoaded else { return "…" }
+        switch policyState {
+        case .default:
+            return String(localized: "Default (not set)")
+        case .allApps:
+            return String(localized: "All apps")
+        case .selected(let packages):
+            let names = packages.map { package in
+                appsModel.packages.first { $0.id == package }?.displayName ?? package
+            }
+            return String(localized: "\(packages.count) app(s) selected: \(names.joined(separator: ", "))")
+        case .other:
+            return String(localized: "Custom setting")
+        }
+    }
+
     private var fullscreenSection: some View {
         Section {
             if manager.connection == nil {
@@ -75,16 +115,20 @@ struct ToolboxView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else {
-                LabeledContent("Current policy_control",
-                               value: policyLoaded ? (currentPolicy.isEmpty ? String(localized: "Default (not set)") : currentPolicy)
-                                                   : "…")
-                Button {
-                    Task { await applyPolicy("immersive.navigation=net.easyconn.gwmec") }
-                } label: {
-                    Label("Fullscreen for EasyConnect only", systemImage: "rectangle.inset.filled")
+                LabeledContent("Fullscreen status", value: policySummary)
+                if policyLoaded && !currentPolicy.isEmpty {
+                    Text(currentPolicy)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
                 }
                 Button {
-                    Task { await applyPolicy("immersive.navigation=*") }
+                    showAppPicker = true
+                } label: {
+                    Label("Choose apps for fullscreen", systemImage: "rectangle.inset.filled")
+                }
+                Button {
+                    Task { await applyPolicy(PolicyControlCore.allAppsValue) }
                 } label: {
                     Label("Fullscreen for all apps", systemImage: "rectangle.fill")
                 }
@@ -94,8 +138,8 @@ struct ToolboxView: View {
                     Label("Restore default", systemImage: "arrow.uturn.backward")
                 }
                 Picker("Restore method", selection: $restoreStrategy) {
-                    Text("settings delete").tag("delete")
-                    Text("settings put null").tag("null")
+                    Text("Delete the setting").tag("delete")
+                    Text("Set to empty value").tag("null")
                 }
             }
         } header: {
@@ -192,9 +236,9 @@ struct ToolboxView: View {
             LabeledContent("Device", value: check.device.isEmpty ? "—" : check.device)
             LabeledContent("Android / SDK", value: "\(check.androidVersion) / \(check.sdk)")
             LabeledContent("Build type", value: check.buildType.isEmpty ? "—" : check.buildType)
-            LabeledContent("uid", value: check.uid.isEmpty ? "—" : check.uid)
-            LabeledContent("service.adb.tcp.port", value: check.adbTcpPort.isEmpty ? "—" : check.adbTcpPort)
-            LabeledContent("NeedFilter", value: check.needFilter.isEmpty ? String(localized: "Unknown") : check.needFilter)
+            LabeledContent("User ID", value: check.uid.isEmpty ? "—" : check.uid)
+            LabeledContent("ADB port", value: check.adbTcpPort.isEmpty ? "—" : check.adbTcpPort)
+            LabeledContent("Install filtering", value: check.needFilter.isEmpty ? String(localized: "Unknown") : check.needFilter)
             Label(check.isSupportedProfile
                     ? String(localized: "Supported profile")
                     : String(localized: "Unsupported profile: one-tap unlock unavailable"),
@@ -208,5 +252,96 @@ struct ToolboxView: View {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("havalconnect-toolbox-log.txt")
         try? unlock.logText.write(to: url, atomically: true, encoding: .utf8)
         sharedLog = SharedFiles(urls: [url])
+    }
+}
+
+/// Multi-select list of installed apps for per-app fullscreen.
+/// Names/icons come from the app list (cache first, backfilled on demand).
+struct FullscreenAppPicker: View {
+    @ObservedObject var model: AppsModel
+    let preselected: [String]
+    var onApply: ([String]) -> Void
+
+    @EnvironmentObject private var manager: DeviceManager
+    @Environment(\.dismiss) private var dismiss
+    @State private var selection: Set<String> = []
+    @State private var search = ""
+
+    private var installed: [AppPackage] {
+        model.packages
+            .filter { $0.isInstalled
+                && (search.isEmpty
+                    || $0.displayName.localizedCaseInsensitiveContains(search)
+                    || $0.id.localizedCaseInsensitiveContains(search)) }
+            .sorted {
+                if $0.isSystem != $1.isSystem { return !$0.isSystem }
+                let order = $0.displayName.localizedStandardCompare($1.displayName)
+                return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+            }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if model.isLoading && model.packages.isEmpty {
+                    HStack { Spacer(); ProgressView("Loading apps…"); Spacer() }
+                }
+                ForEach(installed) { app in
+                    Button {
+                        if selection.contains(app.id) {
+                            selection.remove(app.id)
+                        } else {
+                            selection.insert(app.id)
+                        }
+                    } label: {
+                        HStack(spacing: 12) {
+                            AppIconView(app: app, size: 36)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(app.displayName)
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                if app.label != nil {
+                                    Text(app.id)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                            Spacer()
+                            if selection.contains(app.id) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(.tint)
+                            }
+                        }
+                    }
+                }
+            }
+            .searchable(text: $search, prompt: "Search apps")
+            .navigationTitle("Choose apps for fullscreen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Apply (\(selection.count))") {
+                        onApply(installed.filter { selection.contains($0.id) }.map(\.id)
+                                + selection.filter { id in !installed.contains { $0.id == id } }.sorted())
+                        dismiss()
+                    }
+                    .disabled(selection.isEmpty)
+                }
+            }
+            .task {
+                selection = Set(preselected)
+                await model.loadIfNeeded(manager)
+                model.requestEnrichment(
+                    for: model.packages.filter { AppFilter.user.matches($0) },
+                    manager: manager)
+            }
+            .onChange(of: search) { _ in
+                model.requestEnrichment(for: installed, manager: manager)
+            }
+        }
     }
 }

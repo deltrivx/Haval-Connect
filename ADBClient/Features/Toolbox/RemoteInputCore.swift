@@ -3,22 +3,21 @@ import Foundation
 // Pure remote-input logic (no SwiftUI / ADB dependencies) so it can be
 // unit-tested standalone with `scripts/run-logic-tests.sh`.
 //
-// Chinese / Unicode text cannot go through `input text`, so remote input uses
-// the open-source ADBKeyBoard IME (senzhk/ADBKeyBoard, GPL-2.0): the head unit
-// installs it once, it becomes the default input method while remote input is
-// in use, and text is delivered as base64 in an `ADB_INPUT_B64` broadcast.
-// The APK is downloaded at runtime from the pinned upstream release URL and
-// must match the pinned SHA-256 before it is installed.
+// Remote input uses Android's native `input text` / `input keyevent` shell
+// commands only — nothing is installed on the head unit and its input method
+// is never touched. `input text` can only deliver printable ASCII, so this
+// feature is English / digits / symbols only: non-ASCII characters are
+// counted and reported to the user, never silently dropped.
 
 enum RemoteInputCore {
-    static let packageName = "com.android.adbkeyboard"
-    static let imeComponent = "com.android.adbkeyboard/.AdbIME"
-    static let apkURL = URL(string:
-        "https://github.com/senzhk/ADBKeyBoard/releases/download/v2.4-dev/keyboardservice-debug.apk")!
-    /// SHA-256 of keyboardservice-debug.apk from the v2.4-dev release above,
-    /// verified 2026-12-31 (18,595 bytes, package com.android.adbkeyboard).
-    static let apkSHA256 = "e0d0cf276b710cb34c46121f58720f5285a83ed410b0d45f57a0677b67dc2852"
-    static let apkFilename = "keyboardservice-debug.apk"
+    /// Key codes used by the editing keys (Android KeyEvent constants).
+    static let spaceKeyCode = 62
+    static let enterKeyCode = 66
+    static let backspaceKeyCode = 67
+    static let moveEndKeyCode = 123
+    /// Backspaces sent after MOVE_END by "clear field". `input keyevent`
+    /// accepts many key codes in one command, so clearing is one round trip.
+    static let clearBackspaceCount = 256
 
     // MARK: Shell quoting
 
@@ -27,74 +26,81 @@ enum RemoteInputCore {
         "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
-    // MARK: Command construction
+    // MARK: Text preparation
 
-    /// Base64 (UTF-8) broadcast; safe for Chinese, emoji and newlines.
-    static func sendTextCommand(_ text: String) -> String {
-        let base64 = Data(text.utf8).base64EncodedString()
-        return "am broadcast -a ADB_INPUT_B64 --es msg \(shellQuoted(base64))"
+    struct PreparedText: Equatable {
+        /// Shell commands to run in order on the head unit.
+        var commands: [String] = []
+        /// Characters that cannot be sent (non-ASCII / control characters).
+        var ignoredCount = 0
+        /// Printable ASCII characters that will be sent (newlines excluded).
+        var sentCount = 0
+
+        var isEmpty: Bool { commands.isEmpty }
     }
 
-    /// Key event via ADBKeyBoard (67 = DEL/backspace, 66 = ENTER, 62 = SPACE).
-    static func keyCodeCommand(_ code: Int) -> String {
-        "am broadcast -a ADB_INPUT_CODE --ei code \(code)"
+    /// Only printable ASCII (0x20...0x7E) can go through `input text`.
+    static func isSendable(_ character: Character) -> Bool {
+        guard let scalar = character.unicodeScalars.first,
+              character.unicodeScalars.count == 1 else { return false }
+        return (0x20...0x7E).contains(scalar.value)
     }
 
-    /// Clears the focused field (ADB_CLEAR_TEXT, available since ADBKeyBoard v2.0).
-    static let clearTextCommand = "am broadcast -a ADB_CLEAR_TEXT"
-
-    static var enableIMECommand: String { "ime enable \(imeComponent)" }
-    static func setIMECommand(_ component: String) -> String {
-        "ime set \(shellQuoted(component))"
+    /// How many characters of `text` would be ignored when sending.
+    /// Newlines are not ignored — they become Enter key events.
+    static func ignoredCount(in text: String) -> Int {
+        prepare(text).ignoredCount
     }
 
-    /// One round trip: installed? / current default IME / enabled IME list.
-    static var statusCommand: String {
-        "pm path \(packageName); settings get secure default_input_method; ime list -s"
-    }
-
-    // MARK: Output parsing
-
-    struct IMEStatus: Equatable {
-        var installed = false
-        var currentIME = ""
-        var enabledIMEs: [String] = []
-
-        var isActive: Bool { currentIME == RemoteInputCore.imeComponent }
-        var isEnabled: Bool { enabledIMEs.contains(RemoteInputCore.imeComponent) }
-    }
-
-    /// Parses `statusCommand` output. `pm path` prints `package:/data/...`
-    /// when installed and nothing when not; the default IME line follows,
-    /// then one enabled IME component per line from `ime list -s`.
-    static func parseStatus(_ output: String) -> IMEStatus {
-        var status = IMEStatus()
-        var rest: [String] = []
-        for rawLine in output.components(separatedBy: "\n") {
-            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-            if line.isEmpty { continue }
-            if line.hasPrefix("package:") {
-                status.installed = true
-            } else {
-                rest.append(line)
+    /// Turns user text into `input text` / `input keyevent` commands.
+    ///
+    /// - Lines are sent one by one with an Enter key event between them.
+    /// - Spaces become `%s`, the escape `input text` understands.
+    /// - The payload is single-quoted, so `$`, backticks, `;`, `'` etc.
+    ///   reach the head unit literally.
+    /// - Non-ASCII characters are skipped and counted in `ignoredCount`.
+    static func prepare(_ text: String) -> PreparedText {
+        let normalized = text
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        var prepared = PreparedText()
+        let lines = normalized.components(separatedBy: "\n")
+        for (index, line) in lines.enumerated() {
+            if index > 0 {
+                prepared.commands.append(keyCodeCommand(enterKeyCode))
+            }
+            var payload = ""
+            for character in line {
+                guard isSendable(character) else {
+                    prepared.ignoredCount += 1
+                    continue
+                }
+                prepared.sentCount += 1
+                if character == " " {
+                    payload += "%s"
+                } else {
+                    payload.append(character)
+                }
+            }
+            if !payload.isEmpty {
+                prepared.commands.append("input text \(shellQuoted(payload))")
             }
         }
-        // First non-package line is the default IME ("null" when unset);
-        // the remaining lines are the enabled IME list.
-        if let first = rest.first, first.contains("/") || first == "null" {
-            status.currentIME = first == "null" ? "" : first
-            status.enabledIMEs = Array(rest.dropFirst())
-        } else {
-            status.enabledIMEs = rest
-        }
-        return status
+        return prepared
     }
 
-    /// A component string is only ever handed back to `ime set` after this
-    /// check, so a stray shell metacharacter can never reach the command.
-    static func isPlausibleIMEComponent(_ value: String) -> Bool {
-        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "._/$"))
-        return value.contains("/") && !value.isEmpty
-            && value.unicodeScalars.allSatisfy { allowed.contains($0) }
+    // MARK: Key commands
+
+    /// `input keyevent <code>` (62 = SPACE, 66 = ENTER, 67 = DEL).
+    static func keyCodeCommand(_ code: Int) -> String {
+        "input keyevent \(code)"
+    }
+
+    /// Clears the focused field: jump to the end, then a run of backspaces,
+    /// all as one multi-key-code `input keyevent` command.
+    static var clearTextCommand: String {
+        let codes = [moveEndKeyCode] + Array(repeating: backspaceKeyCode,
+                                             count: clearBackspaceCount)
+        return "input keyevent " + codes.map(String.init).joined(separator: " ")
     }
 }

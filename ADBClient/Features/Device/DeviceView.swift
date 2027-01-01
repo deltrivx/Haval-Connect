@@ -102,13 +102,17 @@ struct DeviceView: View {
                                 ? String(localized: "TLS (Wireless debugging)") : String(localized: "None (ADB TCP)"))
             }
             Section("Head-unit status") {
-                LabeledContent("uid", value: manager.havalInfo.uid.isEmpty ? "—" : manager.havalInfo.uid)
-                LabeledContent("service.adb.tcp.port",
+                LabeledContent("User ID", value: manager.havalInfo.uid.isEmpty ? "—" : manager.havalInfo.uid)
+                LabeledContent("ADB port",
                                value: manager.havalInfo.adbTcpPort.isEmpty ? "—" : manager.havalInfo.adbTcpPort)
-                LabeledContent("policy_control",
-                               value: manager.havalInfo.policyControl.isEmpty
-                                   ? String(localized: "Default (not set)") : manager.havalInfo.policyControl)
-                LabeledContent("NeedFilter",
+                LabeledContent("Fullscreen status", value: fullscreenSummary)
+                if !manager.havalInfo.policyControl.isEmpty {
+                    Text(manager.havalInfo.policyControl)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+                LabeledContent("Install filtering",
                                value: manager.havalInfo.needFilter.isEmpty
                                    ? String(localized: "Unknown") : manager.havalInfo.needFilter)
                 Button {
@@ -236,6 +240,16 @@ struct DeviceView: View {
             .onDelete { offsets in
                 offsets.map { manager.savedDevices[$0] }.forEach(manager.forget)
             }
+        }
+    }
+
+    private var fullscreenSummary: String {
+        switch PolicyControlCore.parse(manager.havalInfo.policyControl) {
+        case .default: return String(localized: "Default (not set)")
+        case .allApps: return String(localized: "All apps")
+        case .selected(let packages):
+            return String(localized: "\(packages.count) app(s) selected")
+        case .other: return String(localized: "Custom setting")
         }
     }
 

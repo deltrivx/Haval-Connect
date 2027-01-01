@@ -46,9 +46,9 @@ final class FilesModel: ObservableObject {
                         DispatchQueue.main.async { self.progress = String(localized: "Downloading \((file as NSString).lastPathComponent)…") }
                     }
                 } else {
-                    try client.pull(remote, to: destination) { done, total in
+                    try client.pull(remote, to: destination, progress: { done, total in
                         DispatchQueue.main.async { self.progress = Self.describe(name, done, total) }
-                    }
+                    })
                 }
             }
             progress = nil
@@ -69,9 +69,9 @@ final class FilesModel: ObservableObject {
                 for url in copies {
                     let name = url.lastPathComponent
                     let remote = directory == "/" ? "/" + name : directory + "/" + name
-                    try client.push(from: url, to: remote) { done, total in
+                    try client.push(from: url, to: remote, progress: { done, total in
                         DispatchQueue.main.async { self.progress = Self.describe(name, done, total) }
-                    }
+                    })
                 }
             }
         } catch {

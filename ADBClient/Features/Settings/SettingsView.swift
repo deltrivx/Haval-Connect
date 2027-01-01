@@ -66,14 +66,17 @@ struct SettingsView: View {
                 Section("About") {
                     Text("Haval Connect is an unofficial open-source project, not affiliated with Great Wall Motor or the Haval brand.")
                         .font(.footnote)
-                    Text("Based on ADBClient-iOS by lionlggnd, licensed under GPL-3.0. This app is distributed under the same license; source code is available in the project repository.")
+                    Text("Haval Connect is developed and maintained in its own repository, licensed under GPL-3.0. Source code, releases and issue tracking are all in the project repository.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Link(destination: URL(string: "https://github.com/deltrivx/Haval-Connect")!) {
                         Label("Project repository", systemImage: "link")
                     }
-                    Link(destination: URL(string: "https://github.com/lionlggnd/ADBClient-iOS")!) {
-                        Label("Upstream ADBClient-iOS", systemImage: "link")
+                    Link(destination: URL(string: "https://github.com/deltrivx/Haval-Connect/releases")!) {
+                        Label("Releases", systemImage: "link")
+                    }
+                    Link(destination: URL(string: "https://github.com/deltrivx/Haval-Connect/issues")!) {
+                        Label("Report an issue", systemImage: "link")
                     }
                 }
             }

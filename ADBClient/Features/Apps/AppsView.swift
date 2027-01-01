@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct AppsView: View {
@@ -12,8 +13,29 @@ struct AppsView: View {
     @State private var actionResult: String?
 
     private var visible: [AppPackage] {
-        model.packages.filter { app in
-            filter.matches(app) && (search.isEmpty || app.id.localizedCaseInsensitiveContains(search))
+        model.packages
+            .filter { app in
+                filter.matches(app) && (search.isEmpty
+                    || app.displayName.localizedCaseInsensitiveContains(search)
+                    || app.id.localizedCaseInsensitiveContains(search))
+            }
+            .sorted {
+                let order = $0.displayName.localizedStandardCompare($1.displayName)
+                return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+            }
+    }
+
+    private func count(of filter: AppFilter) -> Int {
+        model.packages.filter { filter.matches($0) }.count
+    }
+
+    /// Segment titles carry counts where they fit on iPhone width.
+    private func filterTitle(_ filter: AppFilter) -> String {
+        switch filter {
+        case .user, .all:
+            return "\(filter.title) \(count(of: filter))"
+        case .system, .disabled, .uninstalled:
+            return filter.title
         }
     }
 
@@ -64,6 +86,8 @@ struct AppsView: View {
             .task(id: manager.endpoint) {
                 if manager.connection != nil { await model.loadIfNeeded(manager) }
             }
+            .onChange(of: filter) { _ in requestVisibleEnrichment() }
+            .onChange(of: search) { _ in requestVisibleEnrichment() }
             .errorAlert($model.error)
             .infoAlert("Result", message: $actionResult)
             .infoAlert("Cache", message: $model.notice)
@@ -73,13 +97,21 @@ struct AppsView: View {
     private var list: some View {
         List {
             Picker("Filter", selection: $filter) {
-                ForEach(AppFilter.allCases) { Text($0.title).tag($0) }
+                ForEach(AppFilter.allCases) { Text(filterTitle($0)).tag($0) }
             }
             .pickerStyle(.segmented)
             .listRowBackground(Color.clear)
 
             if model.isLoading && model.packages.isEmpty {
                 HStack { Spacer(); ProgressView("Loading apps…"); Spacer() }
+            }
+            if let progress = model.enrichProgress {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Reading app names and icons… \(progress.done)/\(progress.total)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
             ForEach(visible) { app in
                 NavigationLink {
@@ -104,15 +136,67 @@ struct AppsView: View {
                 Text("No apps in this category.").foregroundStyle(.secondary)
             }
         }
-        .searchable(text: $search, prompt: "Search package")
+        .searchable(text: $search, prompt: "Search apps")
         .refreshable { await model.load(manager) }
         .overlay(alignment: .top) {
             if model.isLoading && !model.packages.isEmpty { ProgressView().padding(.top, 4) }
         }
     }
 
+    /// Backfill names/icons for what is on screen (filter or search hits);
+    /// other categories stay untouched until the user opens them.
+    private func requestVisibleEnrichment() {
+        guard manager.connection != nil else { return }
+        model.requestEnrichment(for: visible, manager: manager)
+    }
+
     private func run(_ action: AppAction, _ app: AppPackage) {
         Task { actionResult = await model.perform(action, on: app, manager: manager) }
+    }
+}
+
+/// Real launcher icon when read from the APK; otherwise a stable
+/// colored initial avatar derived from the package name.
+struct AppIconView: View {
+    let app: AppPackage
+    var size: CGFloat = 44
+
+    var body: some View {
+        Group {
+            if let iconData = app.iconData, let image = UIImage(data: iconData) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    avatarColor
+                    Text(initial)
+                        .font(.system(size: size * 0.42, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+        .opacity(app.isInstalled && app.isEnabled ? 1 : 0.45)
+        .accessibilityHidden(true)
+    }
+
+    private var initial: String {
+        let name = app.displayName
+        guard let first = name.first else { return "?" }
+        return String(first).uppercased()
+    }
+
+    private var avatarColor: Color {
+        let palette: [Color] = [.blue, .indigo, .purple, .pink, .red,
+                                .orange, .green, .teal, .cyan, .brown]
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in app.id.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x0000_0100_0000_01b3
+        }
+        return palette[Int(hash % UInt64(palette.count))]
     }
 }
 
@@ -121,33 +205,52 @@ struct AppRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: app.isSystem ? "gearshape.fill" : "app.fill")
-                .font(.title2)
-                .foregroundStyle(app.isInstalled && app.isEnabled ? Color.accentColor : Color.secondary)
-                .frame(width: 32)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(app.id).font(.subheadline.weight(.medium)).lineLimit(1)
+            AppIconView(app: app)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(app.displayName)
+                    .font(.body.weight(.medium))
+                    .lineLimit(1)
+                if app.label != nil {
+                    Text(app.id)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
                 HStack(spacing: 6) {
-                    if app.isSystem { TagLabel("System", .gray) }
+                    TagLabel(app.isSystem ? "System" : "User",
+                             app.isSystem ? .gray : .blue)
                     if !app.isEnabled { TagLabel("Disabled", .red) }
                     if !app.isInstalled { TagLabel("Removed", .orange) }
+                    if let version = app.versionName ?? app.versionCode.map(String.init) {
+                        TagLabel(verbatim: String(localized: "Version \(version)"), .secondary)
+                    }
+                    if let apkSize = app.apkSize {
+                        TagLabel(verbatim: AppListCore.formatBytes(apkSize), .secondary)
+                    }
                 }
             }
         }
+        .padding(.vertical, 2)
     }
 }
 
 struct TagLabel: View {
-    let text: LocalizedStringKey
+    let text: Text
     let color: Color
 
     init(_ text: LocalizedStringKey, _ color: Color) {
-        self.text = text
+        self.text = Text(text)
+        self.color = color
+    }
+
+    init(verbatim text: String, _ color: Color) {
+        self.text = Text(verbatim: text)
         self.color = color
     }
 
     var body: some View {
-        Text(text)
+        text
+            .lineLimit(1)
             .font(.caption2.weight(.semibold))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)

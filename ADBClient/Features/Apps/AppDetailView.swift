@@ -27,7 +27,7 @@ struct AppDetailView: View {
                 Section { HStack { Spacer(); ProgressView(); Spacer() } }
             }
         }
-        .navigationTitle(current.id.components(separatedBy: ".").last ?? current.id)
+        .navigationTitle(current.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .overlay { if isBusy { ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)) } }
         .task { await loadDetails() }
@@ -47,14 +47,30 @@ struct AppDetailView: View {
 
     private var headerSection: some View {
         Section {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(current.id).font(.headline).textSelection(.enabled)
-                HStack {
-                    TagLabel(current.isSystem ? "System" : "User", current.isSystem ? .gray : .blue)
-                    TagLabel(current.isEnabled ? "Enabled" : "Disabled", current.isEnabled ? .green : .red)
-                    if !current.isInstalled { TagLabel("Removed for user", .orange) }
+            HStack(spacing: 14) {
+                AppIconView(app: current, size: 56)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(current.displayName)
+                        .font(.headline)
+                        .lineLimit(2)
+                    Text(current.id)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                    HStack(spacing: 6) {
+                        TagLabel(current.isSystem ? "System" : "User", current.isSystem ? .gray : .blue)
+                        TagLabel(current.isEnabled ? "Enabled" : "Disabled", current.isEnabled ? .green : .red)
+                        if !current.isInstalled { TagLabel("Removed for user", .orange) }
+                        if let version = current.versionName ?? current.versionCode.map(String.init) {
+                            TagLabel(verbatim: String(localized: "Version \(version)"), .secondary)
+                        }
+                        if let apkSize = current.apkSize {
+                            TagLabel(verbatim: AppListCore.formatBytes(apkSize), .secondary)
+                        }
+                    }
                 }
             }
+            .padding(.vertical, 4)
         }
     }
 

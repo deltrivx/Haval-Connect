@@ -2,6 +2,29 @@
 
 本项目基于 [lionlggnd/ADBClient-iOS](https://github.com/lionlggnd/ADBClient-iOS)（GPL-3.0）二次开发。以下记录相对上游的修改。
 
+## 0.3.6
+
+- 修正 Xcode 4 个编译警告：DeviceManager 闭包捕获所有权不一致、FilesView 尾随闭包未标 `progress` 参数名、TerminalModel 两处非 Sendable 的 AdbStream 跨队列捕获（AdbStream 内部状态由 NSCondition 保护，标注 `@unchecked Sendable`）
+- 关于页与 README 指向本仓库（源码/Releases/问题反馈），移除上游仓库链接，本仓库独立开发维护；GPL-3.0 与第三方声明保留在 THIRD_PARTY_NOTICES.md
+
+## 0.3.5
+
+- 终端底部快捷命令只显示中文名称（去掉命令原文小字），点击自动填入并执行对应指令；新增挂载指令（重新挂载读写/恢复只读挂载/挂载状态）与常用指令（系统版本、IP地址、全部应用、当前前台应用、存储空间、内存、分辨率密度、输入法列表、当前输入法、SELinux状态、当前用户、最近日志、重启车机），共 20 条
+
+## 0.3.4
+
+- 应用名称/图标读取提速：默认只补全「用户」应用，系统/已停用/已卸载切换到该筛选（或搜索命中）时才按需补全，进度只算当前队列；最多 3 路并行（各自独立 ADB stream）；优先用车机 `unzip -p | base64` 只取 AndroidManifest.xml / resources.arsc / 图标条目，不再整包拉取 APK（探测不到 unzip/base64 或解析失败时回退整包拉取）；缓存命中不重复拉取
+- 版本徽标显示 versionName（如「版本 3.1」），解析 Manifest 的 android:versionName（字符串或资源引用），拿不到才回退 versionCode 且不再带千分位逗号；旧缓存自动刷新一次补 versionName
+- 工具箱全屏改用户自选：删除固定「仅 EasyConnect 全屏」，改为多选应用列表（名称/图标/包名、可搜索、默认勾选当前已设应用）→ 应用全屏；保留「全部应用全屏」「恢复默认」；全屏状态中文展示（默认/全部/已选 N 个应用及名称），原始 policy_control 值作小字保留排查
+- 界面中文文案：工具箱/设备页 policy_control→「全屏状态」、uid→「用户 ID」、service.adb.tcp.port→「ADB 端口」、NeedFilter→「安装过滤」，恢复方式改「删除设置项/置为空值」；终端快捷命令显示中文名称（设备型号/ADB 端口/全屏状态/第三方应用），命令原文小字显示，点击自动填入执行
+
+## 0.3.3
+
+- 远程输入改原生通道：只用 Android 自带 `input text` / `input keyevent`，仅支持英文/数字/符号，不再下载、安装或切换任何输入法，车机自带键盘不受影响；非英文字符发送前实时提示数量、发送后明确告知忽略了多少，不静默丢弃；多行逐行发送，空格/退格/回车/清空（MOVE_END + 连串退格）保留
+- 应用列表显示应用程序名称与图标：后台串行拉取 APK（用户应用优先，>300MB 跳过）解析二进制 Manifest 与 resources.arsc（中文名称优先、自适应图标追前景图），结果缓存到 Application Support（包名+versionCode+路径），再次进入秒显；名称未读到时先显示包名，读到后渐进更新并显示补全进度
+- 应用行改成熟列表设计：真实图标（无图标时首字母彩色头像）、名称主标题、包名次级小字、用户/系统/已停用/已卸载/版本/大小徽标；搜索同时匹配名称与包名（提示改「搜索应用」），按显示名称排序，筛选显示用户/全部数量；详情页头部同步图标+名称+包名
+- 应用列表新增 versionCode（`pm list --show-versioncode`）与 APK 大小（分批 `stat` 一次取回）
+
 ## 0.3.2
 
 - 工具箱新增「远程输入」：iPhone 键盘（拼音组词）整段发送到车机当前输入框，中文可上屏，类似 Apple TV 远程输入；含发送、粘贴剪贴板发送、空格/退格/回车、清空车机输入框

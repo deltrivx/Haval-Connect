@@ -54,7 +54,7 @@ static void append_ssl_err(char *err, size_t errlen) {
     if (n + 3 >= errlen) return;
     err[n] = ':';
     err[n + 1] = ' ';
-    ERR_error_string_n(e, err + n + 2, errlen - n - 2);
+    ERR_error_string_n((uint32_t)e, err + n + 2, errlen - n - 2);
 }
 
 // MARK: - Keys
@@ -201,7 +201,7 @@ int adb_key_sign_token(const adb_key *key, const uint8_t *token, size_t token_le
     unsigned siglen = 0;
     if (sig_cap < RSA_size(key->rsa)) return -1;
     // adbd verifies the token as if it were a SHA-1 digest.
-    if (!RSA_sign(NID_sha1, token, token_len, sig, &siglen, key->rsa)) return -1;
+    if (!RSA_sign(NID_sha1, token, (unsigned int)token_len, sig, &siglen, key->rsa)) return -1;
     return (int)siglen;
 }
 

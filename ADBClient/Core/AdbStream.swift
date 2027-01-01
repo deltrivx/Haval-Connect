@@ -4,7 +4,8 @@ import Foundation
 ///
 /// Reading is either pull-based (`read`, `readExactly`, `readAll`, blocking) or push-based
 /// after `setHandlers`, which delivers data and close events in order on a private queue.
-final class AdbStream {
+/// All mutable state is guarded by `condition`; safe to share across queues.
+final class AdbStream: @unchecked Sendable {
     private enum State { case opening, open, closed, failed }
 
     let localId: UInt32

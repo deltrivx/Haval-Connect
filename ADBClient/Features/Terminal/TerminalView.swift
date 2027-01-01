@@ -85,16 +85,21 @@ struct TerminalView: View {
         }
     }
 
+    /// Chinese-labeled shortcuts only; tapping fills in and runs the command.
     private var quickBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                ForEach(quickCommands, id: \.0) { item in
-                    Button(item.0) { run(item.1) }
-                        .font(.caption)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
-                        .foregroundStyle(.white)
+                ForEach(TerminalQuickCommand.all, id: \.command) { item in
+                    Button { run(item.command) } label: {
+                        Text(LocalizedStringKey(item.titleKey))
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.white.opacity(0.12),
+                                        in: RoundedRectangle(cornerRadius: 6))
+                            .foregroundStyle(.white)
+                    }
                 }
             }
             .padding(.horizontal, 8)
@@ -102,15 +107,6 @@ struct TerminalView: View {
         }
         .background(Color(white: 0.08))
         .disabled(manager.isInstallRunning || manager.connection == nil)
-    }
-
-    private var quickCommands: [(String, String)] {
-        [
-            (String(localized: "Model"), "shell getprop ro.product.model"),
-            ("adb port", "shell getprop service.adb.tcp.port"),
-            ("policy_control", "shell settings get global policy_control"),
-            (String(localized: "Third-party apps"), "shell pm list packages -3"),
-        ]
     }
 
     private var keyBar: some View {

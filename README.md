@@ -2,7 +2,7 @@
 
 一款 iOS 原生 App，在局域网内发现、连接并管理哈弗车机（Android 中控），替代电脑端 adb 完成日常操作：连接车机、管理应用、安装 APK、文件传输、终端，以及面向哈弗车机的工具箱（全屏设置、一键解锁检测等）。
 
-> **非官方声明**：本项目为个人开源项目，与长城汽车、哈弗品牌无任何隶属或授权关系；「哈弗」及相关标识归其权利人所有。基于开源项目 [ADBClient-iOS](https://github.com/lionlggnd/ADBClient-iOS)（GPL-3.0）二次开发，修改内容见 [CHANGELOG](CHANGELOG.md)，软件方案见 [docs/方案.md](docs/方案.md)。
+> **非官方声明**：本项目为个人开源项目，与长城汽车、哈弗品牌无任何隶属或授权关系；「哈弗」及相关标识归其权利人所有。本仓库为哈弗助手的唯一官方仓库：源码、[Releases](https://github.com/deltrivx/Haval-Connect/releases) 与[问题反馈](https://github.com/deltrivx/Haval-Connect/issues) 都在这里，独立开发维护，不依赖其他仓库。修改记录见 [CHANGELOG](CHANGELOG.md)，软件方案见 [docs/方案.md](docs/方案.md)，开源许可与第三方声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 - 客户端：iPhone / iPad，SwiftUI，iOS 16.0+
 - 交付：未签名 `.ipa`，用 Sideloadly / AltStore / SideStore 自签安装
@@ -11,21 +11,21 @@
 ## 功能
 
 - **设备（主页）**：mDNS 自动发现（`_adb._tcp` / 无线调试服务）、手动 IP:端口连接、最近设备、回前台自动重连；显示型号、Android 版本、序列号、连接类型；哈弗只读信息（root 状态、`service.adb.tcp.port`、`policy_control`、安装过滤开关）；重启、开启 TCP 5555、断开。
-- **应用**：用户/系统/已禁用/已卸载筛选，包名搜索；启动、强停、启用/禁用、卸载（含系统应用 user 0 卸载）、清数据、清缓存、恢复、提取 APK；详情与运行时权限授予/撤销。高危操作均二次确认。
+- **应用**：显示应用程序名称、图标、版本（versionName）与 APK 大小（按需读取：默认只补全用户应用，其他分类切换/搜索时才补全；优先只取 Manifest/arsc/图标条目、3 路并行，缓存命中秒显，名称未读到时先显示包名）；用户/系统/已停用/已卸载筛选，名称与包名搜索；启动、强停、启用/禁用、卸载（含系统应用 user 0 卸载）、清数据、清缓存、恢复、提取 APK；详情与运行时权限授予/撤销。高危操作均二次确认。
 - **安装**：
   - 在线安装：粘贴 APK 直链（仅 HTTPS）或 GitHub 仓库链接（自动解析 Release / 仓库内 APK 候选），下载带进度与取消，校验 ZIP 结构并展示 SHA-256 与来源域名后确认安装；未连接时可先下载。
   - 本地安装：从「文件」选择 APK，区分「分包一组」与「多个独立应用」两种模式。
   - 历史记录：自动记录、去重置顶、左滑删除、一键清空；链接脱敏后存于 App 沙盒，不联网同步。
   - 安装选项默认仅覆盖安装 `-r`；降级 `-d`、授予全部权限 `-g`、测试包 `-t` 默认关闭，开启有风险提示。
-- **终端**：类 platform-tools 命令（connect/pair/shell/logcat/install/push/pull/reboot 等）、交互式 shell、命令历史、快捷命令条、输出复制。
-- **工具箱**：远程输入（iPhone 键盘整段发送到车机输入框，中文可上屏，见下方说明）、全屏设置（`policy_control`，仅隐藏导航栏）、一键解锁（预检/备份/流程，见下方门控说明）、文件管理、操作日志导出、设置入口。
+- **终端**：类 platform-tools 命令（connect/pair/shell/logcat/install/push/pull/reboot 等）、交互式 shell、命令历史、输出复制；底部快捷命令只显示中文名称（重新挂载读写、恢复只读挂载、挂载状态、设备型号、存储空间、重启等 20 条），点击自动填入执行。
+- **工具箱**：远程输入（iPhone 键盘输入英文整段发送到车机输入框，见下方说明）、全屏设置（自选应用/全部应用/恢复默认，仅隐藏导航栏）、一键解锁（预检/备份/流程，见下方门控说明）、文件管理、操作日志导出、设置入口。
 - **文件**：浏览车机文件系统，下载/上传/新建/重命名/删除，安装车机上已有 APK。
 - **设置**：ADB 密钥名、公钥查看/复制、重新生成密钥；关于、版本与开源许可。
 - 界面语言：简体中文 / English / Italiano，按系统语言自动选择。
 
 ### 远程输入说明
 
-工具箱「远程输入」类似 Apple TV 用 iPhone 输入：车机上点好输入框，手机上打字（拼音组词在手机完成）整段发送，含粘贴剪贴板发送、空格/退格/回车/清空输入框。`input text` 不支持中文，中文通道使用开源输入法 [ADBKeyBoard](https://github.com/senzhk/ADBKeyBoard)（GPL-2.0）：首次使用时 App 从上游 v2.4-dev Release 下载 APK（`keyboardservice-debug.apk`，固定 SHA-256 `e0d0cf276b710cb34c46121f58720f5285a83ed410b0d45f57a0677b67dc2852`，校验不符拒绝安装），安装到车机并切换为当前输入法，切换前记录原输入法、用完一键恢复。ADBKeyBoard 启用期间车机自带软键盘会被替代。车机不会像 Apple TV 那样自动在 iPhone 弹出键盘，需手动打开远程输入页。
+工具箱「远程输入」类似 Apple TV 用 iPhone 输入：车机上点好输入框，手机上打字整段发送，含粘贴剪贴板发送、空格/退格/回车/清空输入框。走 Android 原生 `input text` / `input keyevent` 通道，**仅支持英文、数字和符号**，无需在车机安装任何输入法，车机自带键盘不受影响；非英文字符会在发送前提示数量并在发送后明确告知忽略了多少，不会静默丢弃。车机不会像 Apple TV 那样自动在 iPhone 弹出键盘，需手动打开远程输入页。
 
 ### 一键解锁门控说明
 
@@ -92,7 +92,7 @@ docs/         软件方案、Release 说明
 
 - iOS 切后台会挂起网络连接，ADB 连接会断；回前台自动重连，安装/下载中断会明确报错。
 - 不支持 `forward`、`reverse`、`sideload`、`backup`、`bugreport`，不支持 USB 连接。
-- 应用列表只能显示包名（shell 拿不到应用显示名与图标）。
+- 应用名称与图标靠读取车机 APK 解析（优先只取所需条目，失败回退整包拉取）：超大 APK（>300MB）或解析失败的应用只显示包名；首次读取按需进行，之后走本机缓存。
 - 一键解锁执行未启用（见门控说明）；全屏「恢复默认」写法待真机验证。
 - 仅在单一样本车机（mek_8q / Android 9）上验证过连接类功能，其他车型/版本请谨慎并反馈。
 
@@ -107,4 +107,4 @@ docs/         软件方案、Release 说明
 
 ## 许可
 
-[GPL-3.0](LICENSE)。上游 ADBClient-iOS 与第三方组件（BoringSSL，Apache-2.0）声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。Android 为 Google LLC 商标；本项目与 Google、长城汽车均无隶属关系。
+[GPL-3.0](LICENSE)。第三方组件声明（BoringSSL，Apache-2.0 等）见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。Android 为 Google LLC 商标；本项目与 Google、长城汽车均无隶属关系。
